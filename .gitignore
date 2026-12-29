@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.venv*/
+
+# Environment and local configuration
+.env
+.env.*
+.vscode/
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Local operational data
+data_store.json
+*.db
+*.sqlite
+*.sqlite3
+*.log
+
+# Internal spreadsheets
+GUIAS DE EXEL/
+*.xlsx
+*.xls
+
+# Empty nested repository
+Sistema_de_guaracarumbo/

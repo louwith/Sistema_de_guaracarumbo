@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Operaciones Guaracarumbo Corporación Alianza</title>
+    <link rel="stylesheet" href="styles.css?v=2026100204">
+</head>
+<body>
+    <!-- Modal de Login -->
+    <div id="loginModal" class="modal" style="display: flex;">
+        <div class="modal-content" style="max-width: 400px;">
+            <h3>🔐 Iniciar Sesión</h3>
+            <p style="margin-bottom: 20px; color: #666; font-size: 0.9em;">Por favor ingrese sus credenciales para acceder al sistema</p>
+            <form id="loginForm" class="form">
+                <div class="form-group">
+                    <label for="usuarioLogin">Usuario:</label>
+                    <select id="usuarioLogin" required>
+                        <option value="">Seleccione un usuario...</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="passwordLogin">Contraseña:</label>
+                    <input type="password" id="passwordLogin" placeholder="Ingrese su contraseña" required>
+                </div>
+                <div class="modal-buttons">
+                    <button type="submit" class="btn btn-primary">Ingresar</button>
+                </div>
+            </form>
+            <div style="margin-top: 20px; padding-top: 15px; border-top: 1px solid #e0e0e0; font-size: 0.85em; color: #666;">
+                <p><strong>Usuarios disponibles:</strong></p>
+                <ul style="list-style: none; padding-left: 0;">
+                    <li>• Luis Martinez</li>
+                    <li>• Mariangel Arevalo</li>
+                    <li>• Encargado 1</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="container" id="mainContainer" style="display: none;">
+        <header>
+            <h1>📦 Operaciones Guaracarumbo Corporación Alianza</h1>
+            <p class="subtitle">Control integral de recepción, despacho, inventario y trazabilidad</p>
+            <div style="text-align: right; margin-top: 10px;">
+                <span id="usuarioActual" style="color: white; font-weight: bold;"></span>
+                <button onclick="almacen.cerrarSesion()" class="btn btn-secondary" style="margin-left: 10px; padding: 5px 15px; font-size: 0.9em;">Cerrar Sesión</button>
+            </div>
+        </header>
+
+        <!-- Navegación Principal -->
+        <nav class="main-nav">
+            <button class="nav-btn active" data-section="inicio">🏠 Inicio</button>
+            <button class="nav-btn" data-section="productos">🥤 Productos</button>
+            <button class="nav-btn" data-section="recepciones">📥 Recepciones</button>
+            <button class="nav-btn" data-section="despachos">📤 Despachos</button>
+            <button class="nav-btn" data-section="inventario">📊 Inventario</button>
+            <button class="nav-btn" data-section="operaciones">🧭 Operaciones</button>
+        </nav>
+
+        <main>
+            <!-- Sección: Menú Principal / Inicio -->
+            <section id="seccion-inicio" class="section active">
+                <div class="dashboard-grid">
+                    <!-- Vista Previa del Almacén -->
+                    <div class="card dashboard-card">
+                        <h2>📊 Vista Previa del Almacén</h2>
+                        <div class="dashboard-stats">
+                            <div class="stat-item">
+                                <div class="stat-value" id="statTotalProductos">0</div>
+                                <div class="stat-label">Productos en Catálogo</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-value" id="statTotalPaletas">0</div>
+                                <div class="stat-label">Total Paletas</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-value" id="statTotalPiezas">0</div>
+                                <div class="stat-label">Total Piezas</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-value" id="statTotalMarcosMadera">0</div>
+                                <div class="stat-label">Marcos de Madera</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-value" id="statTotalMarcosMetal">0</div>
+                                <div class="stat-label">Marcos Metálicos</div>
+                            </div>
+                        </div>
+                        
+                        <div class="preview-table-container">
+                            <h3 class="preview-title">Inventario Resumido</h3>
+                            <table class="preview-table">
+                                <thead>
+                                    <tr>
+                                        <th>Producto</th>
+                                        <th>Unidades</th>
+                                        <th>Piezas</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="previewInventarioBody">
+                                    <!-- Se llenará dinámicamente -->
+                                </tbody>
+                            </table>
+                            <p id="sinPreviewInventario" class="empty-message">No hay productos en inventario</p>
+                        </div>
+
+                        <div class="preview-actions">
+                            <button class="btn btn-primary" onclick="almacen.mostrarSeccion('recepciones')">Registrar Recepción</button>
+                            <button class="btn btn-danger" onclick="almacen.mostrarSeccion('despachos')">Registrar Despacho</button>
+                            <button class="btn btn-secondary" onclick="almacen.mostrarSeccion('productos')">Gestionar Productos</button>
+                            <button class="btn btn-warning" onclick="almacen.mostrarMenuAdministracion()" style="background-color: #6c757d; color: white; margin-top: 10px;">⚙️ Administración</button>
+                        </div>
+                    </div>
+
+                    <!-- Resumen de Movimientos Recientes -->
+                    <div class="card dashboard-card">
+                        <h2>📋 Movimientos Recientes</h2>
+                        <div class="recent-movements" id="recentMovements">
+                            <!-- Se llenará dinámicamente -->
+                        </div>
+                        <p id="sinMovimientosRecientes" class="empty-message">No hay movimientos registrados</p>
+                        <div class="preview-actions">
+                            <button class="btn btn-secondary" onclick="almacen.mostrarSeccion('inventario')">Ver Inventario Completo</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Sección: Gestión de Productos -->
+            <section id="seccion-productos" class="section">
+                <div class="card">
+                    <h2>📦 Productos por proveedor</h2>
+                    <div class="products-controls">
+                        <button id="btnAgregarProducto" class="btn btn-primary">➕ Agregar Producto</button>
+                        <button id="btnGestionarProveedoresProductos" class="btn btn-secondary">🏭 Gestionar Proveedores</button>
+                    </div>
+                    <div class="table-container">
+                        <table id="productosTable">
+                            <thead>
+                                <tr>
+                                    <th>Código</th>
+                                    <th>Producto</th>
+                                    <th>Proveedor</th>
+                                    <th>Contenido por unidad</th>
+                                    <th>Códigos por proveedor</th>
+                                    <th>Descripción</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="productosBody">
+                                <!-- Se llenará dinámicamente -->
+                            </tbody>
+                        </table>
+                        <p id="sinProductos" class="empty-message">No hay productos registrados. Agrega productos para comenzar.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Sección: Recepciones -->
+            <section id="seccion-recepciones" class="section">
+                <div class="card">
+                    <h2>📥 Recepción de productos</h2>
+                    
+                    <!-- Información de Factura (Común para todos los lotes) -->
+                    <div class="card" style="background-color: #f8f9fa; margin-bottom: 20px;">
+                        <h3 style="margin-top: 0;">📄 Información de Factura</h3>
+                        <div class="form-group">
+                            <label for="numeroFactura">Número de Documento de Factura:</label>
+                            <input type="text" id="numeroFactura" placeholder="Ej: FAC-2025-001234" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="numeroSAP">Número SAP:</label>
+                            <input type="text" id="numeroSAP" placeholder="Ej: 1234567890" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="numeroEmbarque">Número de Embarque:</label>
+                            <input type="text" id="numeroEmbarque" placeholder="Ej: EMB-2025-0001" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="fechaFactura">Fecha de Factura:</label>
+                            <input type="date" id="fechaFactura" required>
+                        </div>
+                    </div>
+
+                    <!-- Formulario para agregar lotes -->
+                    <div class="card" style="background-color: #fff;">
+                        <h3 style="margin-top: 0;">📦 Agregar Lote a la Recepción</h3>
+                        <form id="recepcionForm" class="form">
+                            <div class="form-group">
+                                <label for="productoRecepcion">Producto:</label>
+                                <select id="productoRecepcion" required>
+                                    <option value="">Seleccione un producto...</option>
+                                </select>
+                                <small class="stock-info" id="infoPiezasRecepcion"></small>
+                            </div>
+                            <div class="form-group">
+                                <label for="proveedorRecepcion">Proveedor:</label>
+                                <div style="display: flex; gap: 10px; align-items: flex-end;">
+                                    <select id="proveedorRecepcion" required style="flex: 1;">
+                                        <option value="">Seleccione un proveedor...</option>
+                                    </select>
+                                    <button type="button" id="btnGestionarProveedores" class="btn btn-secondary" style="white-space: nowrap;">➕ Proveedores</button>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="fechaProduccion">Fecha de Producción:</label>
+                                <input type="date" id="fechaProduccion" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="clienteAbreviacion">Cliente (abreviación):</label>
+                                <div style="display: flex; gap: 10px; align-items: flex-end;">
+                                    <select id="clienteAbreviacion" required style="flex: 1;">
+                                        <option value="">Seleccione un cliente...</option>
+                                    </select>
+                                    <button type="button" id="btnGestionarClientes" class="btn btn-secondary" style="white-space: nowrap;">➕ Clientes</button>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="loteProveedor">Lote de proveedor:</label>
+                                <input type="text" id="loteProveedor" placeholder="Ej: LTF321" required>
+                                <small class="stock-info">Se genera con la abreviación del proveedor y el formato definido para el producto; puede corregirse manualmente.</small>
+                            </div>
+                            <div class="form-group">
+                                <label for="loteProduccion">Lote de producción:</label>
+                                <input type="text" id="loteProduccion" placeholder="Ej: 251118AMR" required>
+                                <small class="stock-info">Se calcula con la fecha, cliente y formato definido para el producto; puede corregirse manualmente.</small>
+                            </div>
+                            <div class="form-group">
+                                <label for="cantidadRecepcion">Cantidad de paletas o cajas:</label>
+                                <input type="number" id="cantidadRecepcion" required min="1" step="1" placeholder="Número de unidades">
+                                <small class="stock-info">Puede registrar la última paleta o caja con una cantidad parcial de piezas.</small>
+                            </div>
+                            <div class="form-group" id="modoRecepcionGroup" style="display:none;">
+                                <label for="modoRecepcion">Presentación recibida:</label>
+                                <select id="modoRecepcion">
+                                    <option value="paleta">Paletas</option>
+                                    <option value="caja">Cajas</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label><input type="checkbox" id="recepcionParcial"> Recepción parcial</label>
+                                <label for="piezasRecepcion">Piezas recibidas:</label>
+                                <input type="number" id="piezasRecepcion" min="1" step="1" placeholder="Total de piezas" disabled>
+                            </div>
+                            <div class="form-group">
+                                <label for="observacionRecepcion">Observaciones (opcional):</label>
+                                <textarea id="observacionRecepcion" rows="2" placeholder="Notas adicionales"></textarea>
+                            </div>
+                            <button type="button" id="btnAgregarLote" class="btn btn-secondary">➕ Agregar Lote</button>
+                        </form>
+                    </div>
+
+                    <!-- Lista de lotes agregados a la recepción -->
+                    <div class="card" id="cardLotesAgregados" style="display: none;">
+                        <h3>📋 Lotes Agregados a esta Recepción</h3>
+                        <div class="table-container">
+                            <table id="lotesRecepcionTable">
+                                <thead>
+                                    <tr>
+                                        <th>Producto</th>
+                                        <th>Proveedor</th>
+                                        <th>Cliente</th>
+                                        <th>Lote Proveedor</th>
+                                        <th>Lote Producción</th>
+                                        <th>Unidades</th>
+                                        <th>Total Piezas</th>
+                                        <th>Observaciones</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="lotesRecepcionBody">
+                                    <!-- Se llenará dinámicamente -->
+                                </tbody>
+                            </table>
+                        </div>
+                        <div style="margin-top: 15px;">
+                            <button type="button" id="btnRegistrarRecepcion" class="btn btn-primary">✅ Registrar Recepción Completa</button>
+                            <button type="button" id="btnCancelarRecepcion" class="btn btn-secondary">❌ Cancelar</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Historial de Recepciones -->
+                <div class="card">
+                    <h2>📋 Historial de Recepciones</h2>
+                    <div class="history-controls">
+                        <input type="date" id="filtroFechaRecepciones" class="filter-select">
+                        <input type="search" id="buscarRecepciones" class="filter-select" placeholder="Factura, SAP, embarque o proveedor">
+                        <button id="btnLimpiarFiltrosRecepciones" class="btn btn-secondary">Limpiar filtro</button>
+                    </div>
+                    <div class="table-container">
+                        <table id="historialRecepcionesTable">
+                            <thead>
+                                <tr>
+                                    <th>N° Recepción</th>
+                                    <th>Fecha y Hora</th>
+                                    <th>N° Factura</th>
+                                    <th>N° SAP</th>
+                                    <th>N° Embarque</th>
+                                    <th>Fecha Factura</th>
+                                    <th>Proveedor(es)</th>
+                                    <th>Cliente(s)</th>
+                                    <th>Lotes</th>
+                                    <th>Total Unidades</th>
+                                    <th>Total Piezas</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="historialRecepcionesBody">
+                                <!-- Se llenará dinámicamente -->
+                            </tbody>
+                        </table>
+                        <p id="sinHistorialRecepciones" class="empty-message">No hay recepciones registradas</p>
+                        <div id="paginacionRecepciones" class="history-pagination"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Sección: Despachos -->
+            <section id="seccion-despachos" class="section">
+                <div class="card">
+                    <h2>📤 Despacho de Paletas</h2>
+                    
+                    <!-- Información de Pedido (Común para todos los lotes) -->
+                    <div class="card" style="background-color: #f8f9fa; margin-bottom: 20px;">
+                        <h3 style="margin-top: 0;">📄 Información de Pedido</h3>
+                        <div class="form-group">
+                            <label for="numeroPedido">Número de Pedido:</label>
+                            <input type="text" id="numeroPedido" placeholder="Ej: PED-2025-001234" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="numeroEntrega">Número de Entrega:</label>
+                            <input type="text" id="numeroEntrega" placeholder="Ej: ENT-2025-001234" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="precintosDespacho">Precintos (uno por línea):</label>
+                            <textarea id="precintosDespacho" rows="2" placeholder="Ej: PRC-001&#10;PRC-002"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label for="choferDespacho">Chofer:</label>
+                            <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                                <select id="choferDespacho" required style="flex: 1;">
+                                    <option value="">Seleccione un chofer...</option>
+                                </select>
+                                <button type="button" id="btnGestionarChoferes" class="btn btn-secondary" style="white-space: nowrap;">➕ Gestionar</button>
+                            </div>
+                            <small class="stock-info" id="infoChoferDespacho"></small>
+                        </div>
+                        <div class="form-group">
+                            <label for="destinoDespacho">Destino:</label>
+                            <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                                <select id="destinoDespacho" required style="flex: 1;">
+                                    <option value="">Seleccione un destino...</option>
+                                </select>
+                                <button type="button" id="btnGestionarDestinos" class="btn btn-secondary" style="white-space: nowrap;">➕ Gestionar</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Formulario para agregar lotes -->
+                    <div class="card" style="background-color: #fff;">
+                        <h3 style="margin-top: 0;">📦 Agregar Lote al Despacho</h3>
+                        <form id="despachoForm" class="form">
+                            <div class="form-group">
+                                <label for="productoDespacho">Producto:</label>
+                                <select id="productoDespacho" required>
+                                    <option value="">Seleccione un producto...</option>
+                                </select>
+                                <small class="stock-info" id="infoPiezasDespacho"></small>
+                            </div>
+                            <div class="form-group">
+                                <label for="loteDespacho">Lote a Despachar:</label>
+                                <select id="loteDespacho" required>
+                                    <option value="">Seleccione un lote...</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <small class="stock-info" id="detalleLoteDespacho"></small>
+                            </div>
+                            <div class="form-group">
+                                <label for="cantidadDespacho">Cantidad de paletas o cajas:</label>
+                                <input type="number" id="cantidadDespacho" required min="1" placeholder="Número de unidades">
+                                <small class="stock-info" id="stockDisponible"></small>
+                            </div>
+                            <div class="form-group" id="modoDespachoCajaGroup" style="display:none;">
+                                <label for="modoDespachoCaja">Presentación a despachar:</label>
+                                <select id="modoDespachoCaja">
+                                    <option value="paleta">Paleta completa</option>
+                                    <option value="caja">Caja parcial</option>
+                                </select>
+                                <small class="stock-info" id="infoModoDespachoCaja"></small>
+                            </div>
+                            <div class="form-group">
+                                <label for="observacionDespacho">Observaciones (opcional):</label>
+                                <textarea id="observacionDespacho" rows="2" placeholder="Notas adicionales"></textarea>
+                            </div>
+                            <button type="button" id="btnAgregarLoteDespacho" class="btn btn-secondary">➕ Agregar Lote</button>
+                        </form>
+                    </div>
+
+                    <!-- Lista de lotes agregados al despacho -->
+                    <div class="card" id="cardLotesAgregadosDespacho" style="display: none;">
+                        <h3>📋 Lotes Agregados a este Despacho</h3>
+                        <div class="table-container">
+                            <table id="lotesDespachoTable">
+                                <thead>
+                                    <tr>
+                                        <th>Producto</th>
+                                        <th>Lote Proveedor</th>
+                                        <th>Lote Producción</th>
+                                        <th>Unidades</th>
+                                        <th>Total Piezas</th>
+                                        <th>Observaciones</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="lotesDespachoBody">
+                                    <!-- Se llenará dinámicamente -->
+                                </tbody>
+                            </table>
+                        </div>
+                        <div style="margin-top: 15px;">
+                            <button type="button" id="btnRegistrarDespacho" class="btn btn-danger">✅ Registrar Despacho Completo</button>
+                            <button type="button" id="btnCancelarDespacho" class="btn btn-secondary">❌ Cancelar</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Historial de Despachos -->
+                <div class="card">
+                    <h2>📋 Historial de Despachos</h2>
+                    <div class="history-controls">
+                        <input type="date" id="filtroFechaDespachos" class="filter-select">
+                        <input type="search" id="buscarDespachos" class="filter-select" placeholder="Pedido, entrega, destino, chofer o proveedor">
+                        <button id="btnLimpiarFiltrosDespachos" class="btn btn-secondary">Limpiar filtro</button>
+                    </div>
+                    <div class="table-container">
+                        <table id="historialDespachosTable">
+                            <thead>
+                                <tr>
+                                    <th>N° Despacho</th>
+                                    <th>Fecha y Hora</th>
+                                    <th>N° Pedido</th>
+                                    <th>N° Entrega</th>
+                                    <th>Chofer</th>
+                                    <th>Placa</th>
+                                    <th>Empresa</th>
+                                    <th>Destino</th>
+                                    <th>Lotes</th>
+                                    <th>Total Unidades</th>
+                                    <th>Total Piezas</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="historialDespachosBody">
+                                <!-- Se llenará dinámicamente -->
+                            </tbody>
+                        </table>
+                        <p id="sinHistorialDespachos" class="empty-message">No hay despachos registrados</p>
+                        <div id="paginacionDespachos" class="history-pagination"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Sección: Operaciones y trazabilidad -->
+            <section id="seccion-operaciones" class="section">
+                <div class="card">
+                    <h2>🧭 Conteo físico y habladores</h2>
+                    <p class="stock-info">Inicie una toma, ingrese las unidades y piezas contadas, guarde el borrador y aplique la conciliación cuando haya terminado. Cada diferencia queda registrada en el historial como ajuste.</p>
+                    <div class="inventory-controls">
+                        <button id="btnIniciarConteoFisico" class="btn btn-primary">📝 Iniciar Conteo Físico</button>
+                        <button id="btnGuardarConteoFisico" class="btn btn-secondary" disabled>💾 Guardar borrador</button>
+                        <button id="btnAplicarConteoFisico" class="btn btn-warning" disabled>✅ Aplicar ajustes</button>
+                        <button id="btnGenerarHablador" class="btn btn-secondary">🏷️ Imprimir cambios</button>
+                        <button id="btnGenerarHabladoresTodos" class="btn btn-secondary">🖨️ Imprimir todos</button>
+                    </div>
+                    <div class="inventory-controls count-filter-controls">
+                        <input id="filtroConteoFisico" class="search-input" type="search" placeholder="Filtrar por código, producto o lote" aria-label="Filtrar productos y lotes del conteo">
+                        <label for="fechaConteoFisico">Fecha de recepción:</label>
+                        <input id="fechaConteoFisico" class="filter-select" type="date" aria-label="Filtrar lotes por fecha de recepción">
+                        <button id="btnLimpiarFiltroConteo" class="btn btn-secondary" type="button">Limpiar filtro</button>
+                    </div>
+                    <p id="estadoConteoFisico" class="stock-info" aria-live="polite"></p>
+                    <div id="contenedorConteoFisico" class="table-container physical-count-container"></div>
+                </div>
+
+                <div class="card">
+                    <h2>🗺️ Mapa físico del almacén</h2>
+                    <p class="stock-info">Ubicaciones A1-Z1-C01-N1/N2. El Nivel 2 requiere Nivel 1 ocupado; los casilleros sin apilamiento muestran el segundo nivel inhabilitado.</p>
+                    <form id="ubicacionForm" class="inventory-controls">
+                        <input id="ubicacionAla" type="number" aria-label="Ala" min="1" max="3" placeholder="Ala (1-3)" required>
+                        <input id="ubicacionZona" type="number" aria-label="Zona" min="1" max="3" placeholder="Zona (1-3)" required>
+                        <input id="ubicacionCasillero" aria-label="Casillero" placeholder="C01" pattern="C(0[1-9]|[1-9][0-9])" title="Use C01 a C99" required>
+                        <label><input id="ubicacionPermiteApilamiento" type="checkbox" checked> Permite apilamiento</label>
+                        <button class="btn btn-primary" type="submit">➕ Crear casillero</button>
+                    </form>
+                    <div id="resumenCapacidadAlmacen" class="warehouse-capacity" aria-live="polite"></div>
+                    <div class="warehouse-map-legend" aria-label="Estados de ubicación">
+                        <span><i class="legend-swatch available"></i>Disponible</span>
+                        <span><i class="legend-swatch occupied"></i>Ocupado</span>
+                        <span><i class="legend-swatch disabled"></i>No apilable</span>
+                    </div>
+                    <div class="inventory-controls">
+                        <select id="productoUbicacion" class="search-input" aria-label="Producto para asignar ubicación"></select>
+                        <select id="loteUbicacion" class="search-input" aria-label="Lote para asignar ubicación"></select>
+                        <select id="ubicacionDestino" class="search-input" aria-label="Ubicación destino"></select>
+                        <button id="btnAsignarUbicacion" class="btn btn-secondary" type="button">📍 Asignar ubicación</button>
+                    </div>
+                    <div id="mapaFisicoAlmacen" class="physical-map-grid"></div>
+                </div>
+
+                <div class="card">
+                    <h2>🔍 Trazabilidad por Producto y Lote</h2>
+                    <div class="inventory-controls">
+                        <select id="selectTrazabilidadProducto" class="search-input"></select>
+                        <select id="selectTrazabilidadLote" class="search-input"></select>
+                    </div>
+                    <div id="trazabilidadDetalle" class="table-container"></div>
+                </div>
+            </section>
+
+            <!-- Sección: Inventario Completo -->
+            <section id="seccion-inventario" class="section">
+                <!-- Gráficas de Movimientos Semanales -->
+                <div class="card">
+                    <h2>📈 Gráficas de Movimientos Semanales</h2>
+                    <div style="margin-bottom: 20px;">
+                        <label for="rangoSemanasGrafica" style="margin-right: 10px;">Rango de semanas:</label>
+                        <select id="rangoSemanasGrafica" class="filter-select" style="margin-right: 10px;">
+                            <option value="4">Últimas 4 semanas</option>
+                            <option value="8">Últimas 8 semanas</option>
+                            <option value="12">Últimas 12 semanas</option>
+                            <option value="24">Últimas 24 semanas</option>
+                        </select>
+                        <button id="btnActualizarGrafica" class="btn btn-secondary">Actualizar Gráfica</button>
+                    </div>
+                    <div style="position: relative; height: 400px; margin-bottom: 20px;">
+                        <canvas id="graficaMovimientosSemanales"></canvas>
+                    </div>
+                </div>
+
+                <!-- Inventario Detallado -->
+                <div class="card">
+                    <h2>📊 Inventario Detallado</h2>
+                    <div class="inventory-controls">
+                        <div class="form-group" style="margin-bottom: 15px;">
+                            <label for="filtroProveedorInventario">Filtrar por proveedor:</label>
+                            <select id="filtroProveedorInventario" class="search-input">
+                                <option value="">Todos los proveedores</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin-bottom: 15px;">
+                            <label for="productoInventario">Buscar Producto:</label>
+                            <select id="productoInventario" class="search-input">
+                                <option value="">Seleccione un producto para ver su inventario...</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin-bottom: 15px;">
+                            <label for="loteInventario">Buscar Lote:</label>
+                            <select id="loteInventario" class="search-input">
+                                <option value="">Primero seleccione un producto...</option>
+                            </select>
+                        </div>
+                        <button id="btnExportar" class="btn btn-secondary">📥 Exportar Excel</button>
+                        <button id="btnImportarInventario" class="btn btn-secondary">📤 Importar Excel</button>
+                        <button id="btnPlantillaInventario" class="btn btn-secondary">⬇️ Descargar plantilla</button>
+                        <button id="btnLimpiarInventario" class="btn btn-secondary">Limpiar Búsqueda</button>
+                    </div>
+                    <small class="stock-info">Importar suma existencias al inventario actual. Columnas sugeridas: Código, Producto, Proveedor, Lote Proveedor, Lote Producción, Unidades y Total Piezas. Use el código y proveedor para distinguir productos de distintos proveedores.</small>
+                    <p id="resumenInventarioProveedor" class="stock-info" aria-live="polite"></p>
+                    <div class="marcos-summary">
+                        <div class="marco-card">
+                            <div class="marco-title">Marcos de Madera disponibles</div>
+                            <div class="marco-count" id="totalMarcosMaderaInventario">0</div>
+                        </div>
+                        <div class="marco-card">
+                            <div class="marco-title">Marcos Metálicos disponibles</div>
+                            <div class="marco-count" id="totalMarcosMetalInventario">0</div>
+                        </div>
+                        <div class="marco-note" id="marcosNota">1 marco de madera y 1 metálico por cada paleta en inventario.</div>
+                    </div>
+                    <div class="table-container">
+                        <table id="inventarioTable">
+                            <thead>
+                                <tr>
+                                    <th>Producto</th>
+                                    <th>Proveedor</th>
+                                    <th>Lote Proveedor</th>
+                                    <th>Lote Producción</th>
+                                    <th>Unidades Disponibles</th>
+                                    <th>Piezas por unidad</th>
+                                    <th>Total Piezas</th>
+                                    <th>Última Actualización</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="inventarioBody">
+                                <!-- Se llenará dinámicamente -->
+                            </tbody>
+                        </table>
+                        <p id="sinInventario" class="empty-message">Seleccione un producto y un lote para ver el inventario</p>
+                    </div>
+                </div>
+
+                <!-- Historial Completo -->
+                <div class="card">
+                    <h2>📋 Historial Completo de Movimientos</h2>
+                    <div class="history-controls">
+                        <select id="filtroTipo" class="filter-select">
+                            <option value="todos">Todos los movimientos</option>
+                            <option value="recepcion">Solo recepciones</option>
+                            <option value="despacho">Solo despachos</option>
+                        </select>
+                        <input type="date" id="filtroFecha" class="filter-select">
+                        <button id="btnLimpiarFiltros" class="btn btn-secondary">Limpiar filtros</button>
+                    </div>
+                    <div class="table-container">
+                        <div class="history-controls">
+                            <input type="text" id="filtroLoteHistorial" class="filter-select" placeholder="Buscar por lote">
+                            <input type="text" id="filtroPedidoHistorial" class="filter-select" placeholder="Buscar por pedido">
+                            <input type="text" id="filtroFacturaHistorial" class="filter-select" placeholder="Buscar por factura">
+                        </div>
+                        <table id="historialTable">
+                            <thead>
+                                <tr>
+                                    <th>Fecha y Hora</th>
+                                    <th>Tipo</th>
+                                    <th>Producto</th>
+                                    <th>Lote Proveedor</th>
+                                    <th>Lote Producción</th>
+                                    <th>Cantidad de unidades</th>
+                                    <th>Total Piezas</th>
+                                    <th>Observaciones</th>
+                                    <th>Usuario</th>
+                                </tr>
+                            </thead>
+                            <tbody id="historialBody">
+                                <!-- Se llenará dinámicamente -->
+                            </tbody>
+                        </table>
+                        <p id="sinHistorial" class="empty-message">No hay movimientos registrados</p>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Modal de Gestión de Productos -->
+    <div id="productoModal" class="modal">
+        <div class="modal-content">
+            <span class="close" id="closeProductoModal">&times;</span>
+            <h3 id="modalProductoTitulo">Agregar Producto</h3>
+            <form id="productoForm" class="form">
+                <div class="form-group">
+                    <label for="productoCodigo">Código del Producto:</label>
+                    <input type="text" id="productoCodigo" required placeholder="Ej: PROD-001">
+                </div>
+                <div class="form-group">
+                    <label for="productoNombre">Nombre del Producto:</label>
+                    <input type="text" id="productoNombre" required placeholder="Ej: Botella 500ml">
+                </div>
+                <div class="form-group">
+                    <label for="productoProveedor">Proveedor propietario:</label>
+                    <select id="productoProveedor" required>
+                        <option value="">Seleccione un proveedor...</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="productoPiezas">Piezas por paleta o por caja:</label>
+                    <input type="number" id="productoPiezas" required min="1" placeholder="Ej: 144">
+                </div>
+                <div class="form-group">
+                    <label><input type="checkbox" id="productoTienePaleta" checked> El producto se recibe sobre paleta (desmarcar para recepción por cajas)</label>
+                </div>
+                <div class="form-group">
+                    <label><input type="checkbox" id="productoApilable" checked> El producto se puede apilar (hasta 2 paletas por ubicación)</label>
+                </div>
+                <div class="form-group">
+                    <label><input type="checkbox" id="productoPermiteDespachoPorCaja"> Permitir despacho parcial por cajas (solo para este producto)</label>
+                    <label for="productoPiezasPorCaja">Piezas por caja:</label>
+                    <input type="number" id="productoPiezasPorCaja" min="1" step="1" placeholder="Ej: 800" disabled>
+                    <small class="stock-info">Ejemplo: una paleta contiene 21.600 piezas y cada caja 800; despachar una caja descuenta 800 piezas y conserva el saldo de la paleta.</small>
+                </div>
+                <div class="card" style="background:#f8f9fa; padding:15px;">
+                    <h4 style="margin-top:0">Retornables que usa este producto</h4>
+                    <small class="stock-info">Los códigos pertenecen al proveedor. Seleccione uno o ambos retornables para este producto e indique cuántos se usan por paleta o caja recibida.</small>
+                    <div class="form-group">
+                        <label><input type="checkbox" id="productoUsaMarcoMetalico"> Usa marco metálico del proveedor</label>
+                        <div>Código del proveedor: <strong id="productoCodigoMarcoMetalicoProveedor">Seleccione un proveedor</strong></div>
+                        <label for="productoCantidadMarcosMetalicos">Marcos metálicos por paleta o caja:</label>
+                        <input type="number" id="productoCantidadMarcosMetalicos" min="1" step="1" value="1" disabled>
+                    </div>
+                    <div class="form-group">
+                        <label><input type="checkbox" id="productoUsaPaletaMadera"> Usa paleta de madera del proveedor</label>
+                        <div>Código del proveedor: <strong id="productoCodigoMaderaProveedor">Seleccione un proveedor</strong></div>
+                        <label for="productoCantidadMaderas">Paletas de madera por paleta o caja:</label>
+                        <input type="number" id="productoCantidadMaderas" min="1" step="1" value="1" disabled>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="productoFormatoLoteProveedor">Formato del lote del proveedor:</label>
+                    <input type="text" id="productoFormatoLoteProveedor" value="{ABR}{D}" placeholder="{ABR}{D}">
+                    <small class="stock-info">Variables: {ABR}, {D} (día juliano), {DDD}, {DD}, {MM}, {YY}, {YYYY}, {CLIENTE}</small>
+                </div>
+                <div class="form-group">
+                    <label for="productoFormatoLoteProduccion">Formato del lote de producción:</label>
+                    <input type="text" id="productoFormatoLoteProduccion" value="{YY}{MM}{DD}{CLIENTE}" placeholder="{YY}{MM}{DD}{CLIENTE}">
+                </div>
+                <div class="form-group">
+                    <label for="productoDescripcion">Descripción (opcional):</label>
+                    <textarea id="productoDescripcion" rows="2" placeholder="Detalles adicionales del producto"></textarea>
+                </div>
+                <div class="modal-buttons">
+                    <button type="submit" class="btn btn-primary">Guardar</button>
+                    <button type="button" id="btnCancelarProducto" class="btn btn-secondary">Cancelar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="proveedoresModal" class="modal">
+        <div class="modal-content" style="max-width: 700px;">
+            <span class="close" id="closeProveedoresModal">&times;</span>
+            <h3>Gestión de proveedores</h3>
+            <form id="proveedorForm" class="form">
+                <div class="form-group"><label for="nuevoProveedorNombre">Nombre del proveedor:</label><input id="nuevoProveedorNombre" required placeholder="Ej: Proveedor del Norte"></div>
+                <div class="form-group"><label for="nuevoProveedorAbreviacion">Abreviación:</label><input id="nuevoProveedorAbreviacion" required maxlength="10" placeholder="Ej: LTF"></div>
+                <div class="form-group"><label for="nuevoProveedorCodigoMarcoMetalico">Código de marco metálico (si aplica):</label><input id="nuevoProveedorCodigoMarcoMetalico" placeholder="Código del proveedor para el marco"></div>
+                <div class="form-group">
+                    <label for="nuevoProveedorCodigoPaletaMadera">Código de paleta de madera (si aplica):</label>
+                    <input id="nuevoProveedorCodigoPaletaMadera" placeholder="Código del proveedor para la paleta de madera">
+                    <small class="stock-info">Registre uno o ambos materiales retornables.</small>
+                </div>
+                <button type="submit" class="btn btn-primary">Crear proveedor</button>
+            </form>
+            <div class="table-container"><table><thead><tr><th>Proveedor</th><th>Abreviación</th><th>Marcos metálicos</th><th>Paletas de madera</th><th>Productos</th><th>Acciones</th></tr></thead><tbody id="proveedoresBody"></tbody></table></div>
+            <div class="modal-buttons"><button type="button" id="btnCerrarProveedores" class="btn btn-secondary">Cerrar</button></div>
+        </div>
+    </div>
+
+    <div id="clientesModal" class="modal">
+        <div class="modal-content" style="max-width: 600px;">
+            <span class="close" id="closeClientesModal">&times;</span>
+            <h3>Gestión de clientes y abreviaciones</h3>
+            <form id="clienteForm" class="form">
+                <div class="form-group"><label for="nuevoClienteNombre">Nombre del cliente:</label><input id="nuevoClienteNombre" required placeholder="Ej: Cliente AMR"></div>
+                <div class="form-group"><label for="nuevoClienteAbreviacion">Abreviación:</label><input id="nuevoClienteAbreviacion" required maxlength="10" placeholder="Ej: AMR"></div>
+                <button type="submit" class="btn btn-primary">Crear cliente</button>
+            </form>
+            <div class="table-container"><table><thead><tr><th>Cliente</th><th>Abreviación</th><th>Acciones</th></tr></thead><tbody id="clientesBody"></tbody></table></div>
+            <div class="modal-buttons"><button type="button" id="btnCerrarClientes" class="btn btn-secondary">Cerrar</button></div>
+        </div>
+    </div>
+
+    <!-- Modal de Gestión de Tipos de Proveedor -->
+    <div id="tiposProveedorModal" class="modal">
+        <div class="modal-content" style="max-width: 600px;">
+            <span class="close" id="closeTiposProveedorModal">&times;</span>
+            <h3>Gestión de Tipos de Proveedor</h3>
+            <div style="margin-bottom: 20px;">
+                <h4 style="margin-bottom: 10px;">Agregar Nuevo Tipo de Proveedor</h4>
+                <form id="tipoProveedorForm" class="form">
+                    <div class="form-group">
+                        <label for="nuevoTipoProveedor">Código del Tipo de Proveedor:</label>
+                        <input type="text" id="nuevoTipoProveedor" required placeholder="Ej: LTF, VLF, ABC" maxlength="10" style="text-transform: uppercase;">
+                        <small class="stock-info">Máximo 10 caracteres. Se convertirá a mayúsculas.</small>
+                    </div>
+                    <button type="submit" class="btn btn-primary">➕ Agregar Tipo</button>
+                </form>
+            </div>
+            <div>
+                <h4 style="margin-bottom: 10px;">Tipos de Proveedor Existentes</h4>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Código</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tiposProveedorBody">
+                            <!-- Se llenará dinámicamente -->
+                        </tbody>
+                    </table>
+                    <p id="sinTiposProveedor" class="empty-message">No hay tipos de proveedor registrados</p>
+                </div>
+            </div>
+            <div class="modal-buttons" style="margin-top: 20px;">
+                <button type="button" id="btnCerrarTiposProveedor" class="btn btn-secondary">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Administración -->
+    <div id="adminModal" class="modal">
+        <div class="modal-content" style="max-width: 500px;">
+            <span class="close" id="closeAdminModal">&times;</span>
+            <h3>🔐 Acceso de Administración</h3>
+            <div id="adminLoginForm">
+                <div class="form-group">
+                    <label for="adminPassword">Ingrese la clave de acceso:</label>
+                    <input type="password" id="adminPassword" placeholder="Clave de acceso" required>
+                </div>
+                <div class="modal-buttons">
+                    <button type="button" id="btnAccederAdmin" class="btn btn-primary">Acceder</button>
+                    <button type="button" id="btnCancelarAdmin" class="btn btn-secondary">Cancelar</button>
+                </div>
+            </div>
+            <div id="adminMenu" style="display: none;">
+                <h3>⚙️ Menú de Administración</h3>
+                <div class="form" style="gap: 15px;">
+                    <div class="card" style="background-color: #fff3cd; border: 2px solid #ffc107; padding: 15px;">
+                        <h4 style="margin-top: 0; color: #856404;">⚠️ Acciones Peligrosas</h4>
+                        <p style="font-size: 0.9em; color: #856404; margin-bottom: 15px;">Estas acciones no se pueden deshacer. Use con precaución.</p>
+                        <button type="button" id="btnLimpiarSistema" class="btn btn-warning" style="width: 100%; margin-bottom: 10px;">🗑️ Limpiar Sistema (Resetear a 0)</button>
+                    </div>
+                    <div class="card" style="background-color: #d1ecf1; border: 2px solid #0c5460; padding: 15px;">
+                        <h4 style="margin-top: 0; color: #0c5460;">📥 Cargar Inventario</h4>
+                        <p style="font-size: 0.9em; color: #0c5460; margin-bottom: 15px;">Agregue productos al inventario manualmente o desde archivo Excel.</p>
+                        <button type="button" id="btnAbrirCargaManual" class="btn btn-primary" style="width: 100%; margin-bottom: 10px;">➕ Agregar Manual</button>
+                        <button type="button" id="btnAbrirCargaExcel" class="btn btn-primary" style="width: 100%;">📊 Cargar desde Excel</button>
+                    </div>
+                    <div class="card" style="background-color: #e2f0d9; border: 2px solid #28a745; padding: 15px;">
+                        <h4 style="margin-top: 0; color: #19692c;">🚚 Gestión de Choferes</h4>
+                        <p style="font-size: 0.9em; color: #19692c; margin-bottom: 15px;">Administre choferes, placas y empresas transportistas.</p>
+                        <button type="button" id="btnAbrirChoferes" class="btn btn-primary" style="width: 100%;">👷‍♂️ Gestionar Choferes</button>
+                    </div>
+                    <div class="card" style="background-color: #f0e5ff; border: 2px solid #6f42c1; padding: 15px;">
+                        <h4 style="margin-top: 0; color: #4b2981;">🗺️ Gestión de Destinos</h4>
+                        <p style="font-size: 0.9em; color: #4b2981; margin-bottom: 15px;">Mantenga la lista de destinos de despacho.</p>
+                        <button type="button" id="btnAbrirDestinos" class="btn btn-primary" style="width: 100%;">🗂️ Gestionar Destinos</button>
+                    </div>
+                    <div class="card" style="background-color: #e7f3ff; border: 2px solid #1f77b4; padding: 15px;">
+                        <h4 style="margin-top: 0; color: #0b3d91;">👤 Gestión de Usuarios</h4>
+                        <p style="font-size: 0.9em; color: #0b3d91; margin-bottom: 15px;">Cree, edite o elimine usuarios del sistema.</p>
+                        <button type="button" id="btnAbrirUsuarios" class="btn btn-primary" style="width: 100%;">👤 Administrar Usuarios</button>
+                    </div>
+                    <div class="card" style="background-color: #ffe5e5; border: 2px solid #dc3545; padding: 15px;">
+                        <h4 style="margin-top: 0; color: #721c24;">🔄 Transferir Paletas entre Lotes</h4>
+                        <p style="font-size: 0.9em; color: #721c24; margin-bottom: 15px;">Corrija errores moviendo paletas de un lote a otro.</p>
+                        <button type="button" id="btnAbrirTransferenciaLotes" class="btn btn-primary" style="width: 100%;">🔄 Transferir Paletas</button>
+                    </div>
+                </div>
+                <div class="modal-buttons" style="margin-top: 20px;">
+                    <button type="button" id="btnCerrarAdmin" class="btn btn-secondary">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Carga Manual de Inventario -->
+    <div id="cargaManualModal" class="modal">
+        <div class="modal-content" style="max-width: 600px;">
+            <span class="close" id="closeCargaManualModal">&times;</span>
+            <h3>➕ Agregar Producto al Inventario</h3>
+            <form id="cargaManualForm" class="form">
+                <div class="form-group">
+                    <label for="productoCargaManual">Producto:</label>
+                    <select id="productoCargaManual" required>
+                        <option value="">Seleccione un producto...</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="loteProveedorCargaManual">Lote Proveedor:</label>
+                    <input type="text" id="loteProveedorCargaManual" placeholder="Ej: LTF314" required>
+                </div>
+                <div class="form-group">
+                    <label for="loteProduccionCargaManual">Lote Producción:</label>
+                    <input type="text" id="loteProduccionCargaManual" placeholder="Ej: 101125AMR" required>
+                </div>
+                <div class="form-group">
+                    <label for="cantidadPaletasCargaManual">Cantidad de unidades (paletas, cajas o piezas):</label>
+                    <input type="number" id="cantidadPaletasCargaManual" required min="1" step="1" placeholder="Cantidad de unidades">
+                </div>
+                <div class="form-group">
+                    <label for="observacionCargaManual">Observaciones (opcional):</label>
+                    <textarea id="observacionCargaManual" rows="2" placeholder="Notas adicionales"></textarea>
+                </div>
+                <div class="modal-buttons">
+                    <button type="submit" class="btn btn-primary">Agregar al Inventario</button>
+                    <button type="button" id="btnCancelarCargaManual" class="btn btn-secondary">Cancelar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal de Gestión de Choferes -->
+    <div id="choferesModal" class="modal">
+        <div class="modal-content" style="max-width: 700px;">
+            <span class="close" id="closeChoferesModal">&times;</span>
+            <h3>👷‍♂️ Gestión de Choferes</h3>
+            <form id="choferForm" class="form" style="margin-bottom: 15px;">
+                <div class="form-group">
+                    <label for="choferCedula">Cédula:</label>
+                    <input type="text" id="choferCedula" required placeholder="Ej: V-12345678">
+                </div>
+                <div class="form-group">
+                    <label for="choferNombre">Nombre Completo:</label>
+                    <input type="text" id="choferNombre" required placeholder="Ej: Juan Pérez">
+                </div>
+                <div class="form-group">
+                    <label for="choferPlaca">Placa:</label>
+                    <input type="text" id="choferPlaca" required placeholder="Ej: ABC-123" style="text-transform: uppercase;">
+                </div>
+                <div class="form-group">
+                    <label for="choferEmpresa">Empresa Transportista:</label>
+                    <input type="text" id="choferEmpresa" required placeholder="Ej: TransAlianza C.A.">
+                </div>
+                <div class="modal-buttons">
+                    <button type="submit" class="btn btn-primary">Guardar</button>
+                    <button type="button" id="btnCancelarChofer" class="btn btn-secondary">Cancelar</button>
+                </div>
+            </form>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Cédula</th>
+                            <th>Nombre</th>
+                            <th>Placa</th>
+                            <th>Empresa</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="choferesBody">
+                        <!-- Se llenará dinámicamente -->
+                    </tbody>
+                </table>
+                <p id="sinChoferes" class="empty-message">No hay choferes registrados</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Gestión de Destinos -->
+    <div id="destinosModal" class="modal">
+        <div class="modal-content" style="max-width: 500px;">
+            <span class="close" id="closeDestinosModal">&times;</span>
+            <h3>🗺️ Gestión de Destinos</h3>
+            <form id="destinoForm" class="form" style="margin-bottom: 15px;">
+                <div class="form-group">
+                    <label for="destinoNombre">Destino:</label>
+                    <input type="text" id="destinoNombre" required placeholder="Ej: Caracas - La Yaguara">
+                </div>
+                <div class="modal-buttons">
+                    <button type="submit" class="btn btn-primary">Agregar</button>
+                    <button type="button" id="btnCancelarDestino" class="btn btn-secondary">Cancelar</button>
+                </div>
+            </form>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Destino</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="destinosBody">
+                        <!-- Se llenará dinámicamente -->
+                    </tbody>
+                </table>
+                <p id="sinDestinos" class="empty-message">No hay destinos registrados</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Gestión de Usuarios -->
+    <div id="usuariosModal" class="modal">
+        <div class="modal-content" style="max-width: 700px;">
+            <span class="close" id="closeUsuariosModal">&times;</span>
+            <h3>👤 Gestión de Usuarios</h3>
+            <form id="usuarioForm" class="form" style="margin-bottom: 15px;">
+                <div class="form-group">
+                    <label for="usuarioNombreCompleto">Nombre completo:</label>
+                    <input type="text" id="usuarioNombreCompleto" required>
+                </div>
+                <div class="form-group">
+                    <label for="usuarioNombreAcceso">Usuario:</label>
+                    <input type="text" id="usuarioNombreAcceso" required>
+                </div>
+                <div class="form-group">
+                    <label for="usuarioPassword">Contraseña:</label>
+                    <input type="password" id="usuarioPassword" required>
+                </div>
+                <div class="form-group">
+                    <label for="usuarioRol">Rol:</label>
+                    <select id="usuarioRol">
+                        <option value="operador">Operador</option>
+                        <option value="admin">Administrador</option>
+                    </select>
+                </div>
+                <div class="modal-buttons">
+                    <button type="submit" class="btn btn-primary">Guardar</button>
+                    <button type="button" id="btnCancelarUsuario" class="btn btn-secondary">Cancelar</button>
+                </div>
+            </form>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Acciones</th></tr>
+                    </thead>
+                    <tbody id="usuariosBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Transferencia de Paletas entre Lotes -->
+    <div id="transferenciaLotesModal" class="modal">
+        <div class="modal-content" style="max-width: 700px;">
+            <span class="close" id="closeTransferenciaLotesModal">&times;</span>
+            <h3>🔄 Transferir Paletas entre Lotes</h3>
+            <p style="margin-bottom: 20px; color: #666; font-size: 0.9em;">Use esta función para corregir errores moviendo paletas de un lote a otro.</p>
+            <form id="transferenciaLotesForm" class="form">
+                <div class="form-group">
+                    <label for="productoTransferencia">Producto:</label>
+                    <select id="productoTransferencia" required>
+                        <option value="">Seleccione un producto...</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="loteOrigenTransferencia">Lote de Origen (del que se retiran):</label>
+                    <select id="loteOrigenTransferencia" required>
+                        <option value="">Primero seleccione un producto...</option>
+                    </select>
+                    <small class="stock-info" id="infoStockOrigen"></small>
+                </div>
+                <div class="form-group">
+                    <label for="loteDestinoTransferencia">Lote de Destino (al que se agregan):</label>
+                    <select id="loteDestinoTransferencia" required>
+                        <option value="">Primero seleccione un producto...</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="cantidadTransferencia">Cantidad de Paletas a Transferir:</label>
+                    <input type="number" id="cantidadTransferencia" required min="1" placeholder="Número de paletas">
+                </div>
+                <div class="form-group">
+                    <label for="observacionTransferencia">Observaciones (opcional):</label>
+                    <textarea id="observacionTransferencia" rows="2" placeholder="Ej: Corrección de error en recepción"></textarea>
+                </div>
+                <div class="modal-buttons">
+                    <button type="submit" class="btn btn-primary">Transferir Paletas</button>
+                    <button type="button" id="btnCancelarTransferencia" class="btn btn-secondary">Cancelar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal de Historial de Lote -->
+    <div id="historialLoteModal" class="modal">
+        <div class="modal-content" style="max-width: 900px;">
+            <span class="close" id="closeHistorialLoteModal">&times;</span>
+            <h3>📋 Historial del Lote</h3>
+            <div style="margin-bottom: 20px; padding: 15px; background-color: #f8f9fa; border-radius: 5px;">
+                <p style="margin: 0;"><strong>Producto:</strong> <span id="historialLoteProducto"></span></p>
+                <p style="margin: 5px 0 0 0;"><strong>Lote Proveedor:</strong> <span id="historialLoteProveedor"></span></p>
+                <p style="margin: 5px 0 0 0;"><strong>Lote Producción:</strong> <span id="historialLoteProduccion"></span></p>
+            </div>
+            <div class="table-container" style="max-height: 500px; overflow-y: auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Fecha y Hora</th>
+                            <th>Tipo</th>
+                            <th>Cantidad Paletas</th>
+                            <th>Total Piezas</th>
+                            <th>Observaciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historialLoteBody">
+                        <!-- Se llenará dinámicamente -->
+                    </tbody>
+                </table>
+                <p id="sinHistorialLote" class="empty-message">No hay movimientos registrados para este lote</p>
+            </div>
+            <div class="modal-buttons" style="margin-top: 20px;">
+                <button type="button" id="btnCerrarHistorialLote" class="btn btn-secondary">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Confirmación -->
+    <div id="confirmModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h3 id="modalTitulo"></h3>
+            <p id="modalMensaje"></p>
+            <div class="modal-buttons">
+                <button id="btnConfirmar" class="btn btn-primary">Confirmar</button>
+                <button id="btnCancelar" class="btn btn-secondary">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="guiaDespachoModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="guiaDespachoTitulo">
+        <div class="modal-content" style="max-width: 1000px; max-height: 92vh; overflow-y: auto;">
+            <span class="close" id="cerrarGuiaDespacho" onclick="almacen.cerrarGuiaDespacho()">&times;</span>
+            <h3 id="guiaDespachoTitulo">📄 Guía de traslado para el chofer</h3>
+            <p class="stock-info">Revise o complete los datos específicos de esta guía. Se guardarán en el despacho seleccionado, sin cambiar sus movimientos de inventario.</p>
+            <div class="guide-fields-grid">
+                <div class="form-group"><label for="guiaNotaSalida">Nota de salida</label><input id="guiaNotaSalida" placeholder="N.º de nota de salida"></div>
+                <div class="form-group"><label for="guiaPedidoTraslado">Pedido de traslado</label><input id="guiaPedidoTraslado" placeholder="Usa el pedido si se deja vacío"></div>
+                <div class="form-group"><label for="guiaNombreComercial">Nombre comercial del destinatario</label><input id="guiaNombreComercial" placeholder="Nombre del almacén/destino"></div>
+                <div class="form-group"><label for="guiaLocalidadOrigen">Localidad de origen</label><input id="guiaLocalidadOrigen"></div>
+                <div class="form-group guide-field-wide"><label for="guiaDireccionOrigen">Dirección de origen</label><input id="guiaDireccionOrigen"></div>
+                <div class="form-group"><label for="guiaTransportista">Transportista / razón social</label><input id="guiaTransportista"></div>
+                <div class="form-group"><label for="guiaPlacaVehiculo">Placa del vehículo</label><input id="guiaPlacaVehiculo"></div>
+                <div class="form-group"><label for="guiaCedulaChofer">Cédula del chofer</label><input id="guiaCedulaChofer"></div>
+                <div class="form-group"><label for="guiaPlacaRemolque">Placa del remolque</label><input id="guiaPlacaRemolque" placeholder="Si aplica"></div>
+                <div class="form-group guide-field-wide"><label for="guiaPrecintos">Precintos</label><input id="guiaPrecintos" placeholder="Separados por coma o guion"></div>
+            </div>
+            <div class="modal-buttons">
+                <button type="button" id="btnGuardarGuiaDespacho" class="btn btn-secondary" onclick="almacen.guardarDatosGuiaDespacho()">💾 Guardar datos</button>
+                <button type="button" id="btnImprimirGuiaDespacho" class="btn btn-primary" onclick="almacen.imprimirGuiaDespacho()">🖨️ Imprimir / Guardar PDF</button>
+                <button type="button" id="btnCancelarGuiaDespacho" class="btn btn-secondary" onclick="almacen.cerrarGuiaDespacho()">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <input type="file" id="inputImportarInventario" accept=".xlsx,.xls,.csv" style="display:none" />
+    <input type="file" id="inputImportarInventarioAdmin" accept=".xlsx,.xls,.csv" style="display:none" />
+    <script src="app.js?v=2026100205"></script>
+    <footer style="text-align: center; margin-top: 40px; padding: 20px; color: #aaa; font-size: 0.8em;">
+        <p>Aplicación creada por el analista de sistema TSU Luis Martinez</p>
+        <p>Aplicación creeada para Coorporacion Alianza.C.A</p>
+        <p>Todos los derechos reservados</p>
+        <p>2025</p>
+        <p>Versión 1.0.0</p>
+    </footer>
+</body>
+</html>
