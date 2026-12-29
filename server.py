@@ -18,6 +18,24 @@ except Exception:  # pragma: no cover - optional dependency
 DATA_FILE = 'data_store.json'
 LOCK = threading.Lock()
 
+
+def _load_local_env():
+    env_path = Path(__file__).resolve().parent / ".env"
+    if not env_path.exists():
+        return
+    for line in env_path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip("\"").strip("'")
+        if key and key not in os.environ:
+            os.environ[key] = value
+
+
+_load_local_env()
+
 DEFAULT_STATE = {
     "inventario": {},
     "historial": [],
@@ -137,12 +155,10 @@ def _as_dict_row(value):
 
 def load_state():
     if not MYSQL_MODE:
-        ensure_data_file()
-        with LOCK:
-            print("ADVERTENCIA: MySQL no está configurado; el servidor usa data_store.json solo en modo compatibilidad.")
-            with open(DATA_FILE, "r", encoding="utf-8") as file:
-                state = json.load(file)
-        return state
+        raise RuntimeError(
+            "MySQL no está configurado. Defina MYSQL_USER, MYSQL_PASSWORD y MYSQL_DATABASE "
+            "antes de iniciar el servidor."
+        )
 
     with LOCK:
         conn = _get_connection()
@@ -385,21 +401,41 @@ def _validate_json_state(state):
 
 def _save_mysql_state(state, conn=None, commit=True):
     if not MYSQL_MODE:
-        with LOCK:
-            ensure_data_file()
-            with open(DATA_FILE, "w", encoding="utf-8") as file:
-                json.dump(state, file, ensure_ascii=False, indent=2)
-            print("ADVERTENCIA: estado escrito en data_store.json en modo compatibilidad.")
-        return
+        raise RuntimeError(
+            "MySQL no está configurado. El sistema no guarda datos en data_store.json."
+        )
 
     own_connection = conn is None
     conn = conn or _get_connection()
     cursor = conn.cursor()
+    stage = "inicio"
     try:
+        stage = "catálogos"
         cursor.execute("SELECT COUNT(*) AS c FROM proveedores")
+        stage = "proveedores"
         for row in state.get("proveedores", []):
             if not isinstance(row, dict):
                 continue
+            real_id = str(row["id"])
+            supplier_name = row.get("nombre", "")
+            cursor.execute(
+                "SELECT id FROM proveedores WHERE nombre=%s AND id<>%s",
+                (supplier_name, real_id),
+            )
+            for duplicate in cursor.fetchall():
+                duplicate_id = str(duplicate["id"])
+                for table in (
+                    "productos",
+                    "inventario_lotes",
+                    "recepcion_detalles",
+                    "despacho_detalles",
+                    "movimientos",
+                ):
+                    cursor.execute(
+                        f"UPDATE {table} SET proveedor_id=%s WHERE proveedor_id=%s",
+                        (real_id, duplicate_id),
+                    )
+                cursor.execute("DELETE FROM proveedores WHERE id=%s", (duplicate_id,))
             cursor.execute(
                 """INSERT INTO proveedores(id,nombre,abreviacion,materiales_retornables)
                    VALUES (%s,%s,%s,%s)
@@ -452,6 +488,7 @@ def _save_mysql_state(state, conn=None, commit=True):
                  row.get("rol", "operador"), bool(row.get("activo", True))),
             )
 
+        stage = "productos"
         for row in state.get("productos", []):
             if not isinstance(row, dict):
                 continue
@@ -482,6 +519,7 @@ def _save_mysql_state(state, conn=None, commit=True):
                  row.get("unidadInventario", "paleta")),
             )
 
+        stage = "inventario"
         cursor.execute("DELETE FROM inventario_lotes")
         for name, inventory in state.get("inventario", {}).items():
             if not isinstance(inventory, dict):
@@ -502,6 +540,7 @@ def _save_mysql_state(state, conn=None, commit=True):
                      _parse_datetime(inventory.get("ultimaActualizacion"))),
                 )
 
+        stage = "recepciones"
         for document in state.get("recepciones", []):
             if not isinstance(document, dict):
                 continue
@@ -541,6 +580,7 @@ def _save_mysql_state(state, conn=None, commit=True):
                      lot.get("observaciones") or None),
                 )
 
+        stage = "despachos"
         for document in state.get("despachos", []):
             if not isinstance(document, dict):
                 continue
@@ -598,6 +638,7 @@ def _save_mysql_state(state, conn=None, commit=True):
                      lot.get("observaciones") or None),
                 )
 
+        stage = "historial"
         for index, movement in enumerate(state.get("historial", [])):
             if not isinstance(movement, dict):
                 continue
@@ -623,12 +664,14 @@ def _save_mysql_state(state, conn=None, commit=True):
                  movement.get("observaciones") or movement.get("obs") or None, source_key),
             )
 
+        stage = "habladores"
         cursor.execute("DELETE FROM habladores")
         for index, item in enumerate(state.get("habladores", [])):
             item_id = str(item.get("id")) if isinstance(item, dict) and item.get("id") else f"hab-{index}"
             cursor.execute("INSERT INTO habladores(id,datos) VALUES (%s,%s)",
                            (item_id, json.dumps(item, ensure_ascii=False)))
 
+        stage = "conteo físico"
         count = _as_dict(state.get("conteoFisico"))
         cursor.execute(
             """INSERT INTO conteos_fisicos(id,encargado,fecha_inicio,fecha_actualizacion,fecha_finalizacion,
@@ -654,9 +697,9 @@ def _save_mysql_state(state, conn=None, commit=True):
 
         if commit:
             conn.commit()
-    except Exception:
+    except Exception as exc:
         conn.rollback()
-        raise
+        raise RuntimeError(f"Error al migrar {stage}: {exc}") from exc
     finally:
         cursor.close()
         if own_connection:
@@ -667,10 +710,9 @@ def save_state(state):
     if MYSQL_MODE:
         _save_mysql_state(state)
     else:
-        with LOCK:
-            ensure_data_file()
-            with open(DATA_FILE, "w", encoding="utf-8") as file:
-                json.dump(state, file, ensure_ascii=False, indent=2)
+        raise RuntimeError(
+            "MySQL no está configurado. El sistema no guarda datos en data_store.json."
+        )
 
 
 def migrate_json_file(json_path=DATA_FILE):
@@ -1256,5 +1298,12 @@ if __name__ == '__main__':
             print(f"ERROR DE VALIDACIÓN: {exc}", file=sys.stderr)
             sys.exit(1)
         sys.exit(0)
+    if not MYSQL_MODE:
+        print(
+            "ERROR: MySQL no está configurado. Defina MYSQL_USER, MYSQL_PASSWORD "
+            "y MYSQL_DATABASE antes de iniciar el servidor.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
     port = int(os.environ.get('PORT', 8000))
     app.run(host='0.0.0.0', port=port)

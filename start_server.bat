@@ -33,6 +33,8 @@ if "%MYSQL_DATABASE%"=="" set "MYSQL_DATABASE=guaracarumbo_Db"
 if "%MYSQL_USER%"=="" set /p "MYSQL_USER=Usuario MySQL: "
 if "%MYSQL_PASSWORD%"=="" set /p "MYSQL_PASSWORD=Contraseña MySQL: "
 
+"%VENV_PYTHON%" -c "from pathlib import Path; import os; keys=('MYSQL_HOST','MYSQL_PORT','MYSQL_USER','MYSQL_PASSWORD','MYSQL_DATABASE'); Path('.env').write_text('\n'.join(k+'='+os.environ.get(k,'') for k in keys)+'\n', encoding='utf-8')"
+
 if "%1"=="--validate" (
     "%VENV_PYTHON%" server.py --validate-json
     if errorlevel 1 goto :error

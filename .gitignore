@@ -15,6 +15,7 @@ __pycache__/
 
 # Local operational data
 data_store.json
+backups/
 *.db
 *.sqlite
 *.sqlite3
