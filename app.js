@@ -133,7 +133,7 @@ class AlmacenManager {
         this.lotesTemporalDespacho = []; // Lotes temporales para un despacho en proceso
         this.usuarios = [
             { id: 1, nombre: 'Luis Martinez', usuario: 'luis.martinez', password: 'luis123', rol: 'admin' },
-            { id: 2, nombre: 'Mariagenl Arevalo', usuario: 'mariagenl.arevalo', password: 'mariangel123', rol: 'admin' },
+            { id: 2, nombre: 'Mariagenl Arevalo', usuario: 'mariangel.arevalo', password: 'mariangel123', rol: 'admin' },
             { id: 3, nombre: 'Encargado 1', usuario: 'encargado1', password: 'encargado123', rol: 'operador' }
         ];
         this.usuarioEditando = null;
@@ -262,7 +262,7 @@ class AlmacenManager {
         if (data) {
             return JSON.parse(data);
         }
-        // Si no existe, inicializar con LTF y VLF por defecto
+
         const tiposDefault = ['LTF', 'VLF'];
         this.guardarTiposProveedor(tiposDefault);
         return tiposDefault;
@@ -413,13 +413,12 @@ class AlmacenManager {
         const mainContainer = document.getElementById('mainContainer');
 
         if (usuarioActual) {
-            // Usuario ya está logueado
             if (loginModal) loginModal.style.display = 'none';
             if (mainContainer) mainContainer.style.display = 'block';
             this.actualizarUsuarioActual();
             this.inicializarAplicacion();
         } else {
-            // Mostrar login
+            // login
             if (loginModal) loginModal.style.display = 'flex';
             if (mainContainer) mainContainer.style.display = 'none';
         }
@@ -442,7 +441,7 @@ class AlmacenManager {
             this.guardarUsuarioActual(usuario);
             this.verificarSesion();
             this.mostrarAlerta(`Bienvenido, ${usuario.nombre}`, 'success');
-            // Inicializar aplicación después del login
+            //  aplicación después del login
             setTimeout(() => {
                 this.inicializarAplicacion();
             }, 100);
@@ -3640,19 +3639,6 @@ class AlmacenManager {
     }
     
     configurarSelectoresVisuales() {
-        const configuraciones = [
-            ['proveedorRecepcion', 'Elegir proveedor para la recepción'],
-            ['productoRecepcion', 'Elegir producto para la recepción'],
-            ['productoDespacho', 'Elegir producto para el despacho'],
-            ['loteDespacho', 'Elegir lote para el despacho'],
-            ['filtroProveedorInventario', 'Filtrar inventario por proveedor'],
-            ['productoInventario', 'Elegir producto del inventario'],
-            ['loteInventario', 'Elegir lote del inventario'],
-            ['selectTrazabilidadProducto', 'Elegir producto para la trazabilidad'],
-            ['selectTrazabilidadLote', 'Elegir lote para la trazabilidad'],
-            ['productoUbicacion', 'Elegir producto para la ubicación'],
-            ['loteUbicacion', 'Elegir lote para la ubicación']
-        ];
         let overlay = document.getElementById('visualPickerOverlay');
         if (!overlay) {
             overlay = document.createElement('div');
@@ -3686,17 +3672,19 @@ class AlmacenManager {
             });
         }
 
-        configuraciones.forEach(([selectId, etiqueta]) => {
-            const select = document.getElementById(selectId);
-            if (!select || select.dataset.visualPickerReady === 'true') return;
+        const aplicarSelector = select => {
+            if (!select || !select.id || select.dataset.visualPickerReady === 'true') return;
+            const etiqueta = select.getAttribute('aria-label') ||
+                document.querySelector(`label[for="${select.id}"]`)?.textContent?.replace(':', '').trim() ||
+                'Seleccione una opción';
             const boton = document.createElement('button');
             boton.type = 'button';
             boton.className = 'visual-picker-trigger';
-            boton.dataset.visualPickerButton = selectId;
+            boton.dataset.visualPickerButton = select.id;
             boton.setAttribute('aria-haspopup', 'dialog');
             boton.setAttribute('aria-label', etiqueta);
             boton.textContent = select.options[select.selectedIndex]?.textContent || etiqueta;
-            boton.addEventListener('click', () => this.abrirSelectorVisual(selectId, etiqueta));
+            boton.addEventListener('click', () => this.abrirSelectorVisual(select.id, etiqueta));
             const wrapper = document.createElement('div');
             wrapper.className = 'visual-picker-control';
             select.parentNode.insertBefore(wrapper, select);
@@ -3704,8 +3692,23 @@ class AlmacenManager {
             select.classList.add('visual-picker-source');
             select.removeAttribute('required');
             select.dataset.visualPickerReady = 'true';
-            select.addEventListener('change', () => this.actualizarEtiquetaSelectorVisual(selectId));
-        });
+            select.addEventListener('change', () => this.actualizarEtiquetaSelectorVisual(select.id));
+        };
+        document.querySelectorAll('select').forEach(aplicarSelector);
+        if (!this.visualPickerObserver) {
+            this.visualPickerObserver = new MutationObserver(mutations => {
+                let agregados = false;
+                mutations.forEach(mutation => {
+                    mutation.addedNodes.forEach(node => {
+                        if (!(node instanceof HTMLElement)) return;
+                        if (node.matches?.('select')) agregados = true;
+                        if (node.querySelectorAll) agregados = agregados || node.querySelectorAll('select').length > 0;
+                    });
+                });
+                if (agregados) document.querySelectorAll('select').forEach(aplicarSelector);
+            });
+            this.visualPickerObserver.observe(document.body, { childList: true, subtree: true });
+        }
     }
 
     actualizarEtiquetaSelectorVisual(selectId) {

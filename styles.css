@@ -262,6 +262,13 @@ main {
     overflow-wrap: anywhere;
 }
 
+.visual-picker-card,
+.visual-picker-card strong,
+.visual-picker-card span {
+    overflow-wrap: anywhere;
+    word-break: normal;
+}
+
 .visual-picker-card span {
     margin-top: 4px;
     color: #475569;
