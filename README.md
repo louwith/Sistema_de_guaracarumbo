@@ -1,80 +1,133 @@
-# Operaciones Guaracarumbo Corporación Alianza
+# Operaciones Guaracarumbo
 
-Aplicación web para gestionar las operaciones del almacén: recepción, despacho, inventario y trazabilidad.
+Aplicación web para recepción, despacho, inventario, trazabilidad y conteo físico.
 
-## Cómo ejecutar la aplicación
+## Requisitos
 
-> **Importante:** Ahora la información se guarda en el servidor (`data_store.json`), lo que permite ver los mismos datos desde cualquier dispositivo conectado a la red donde se ejecute la aplicación.
+- Windows 10/11
+- Python 3.10 o superior
+- MySQL 8.0 o superior
+- MySQL Workbench (para revisar/importar el modelo)
 
-### Paso 1: Instalar dependencias
+Instale las dependencias:
 
-```bash
-pip install -r requirements.txt
+```bat
+py -3 -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-### Paso 2: Iniciar el servidor (API + frontend)
+## Importar el esquema
 
-```bash
-python server.py
+El archivo `guaracarumbo_Db.mwb` existe, pero fue creado como modelo vacío sin tablas. El archivo importable exportado es `schema_almacen.sql`.
+
+Puede importar el SQL desde MySQL Workbench:
+
+1. Abra MySQL Workbench y conéctese como administrador.
+2. Seleccione **Server > Data Import** o abra una nueva consulta.
+3. Abra `schema_almacen.sql` y ejecute todo el archivo.
+4. Confirme que existe la base `guaracarumbo_Db` y sus tablas.
+
+También puede importar desde la consola:
+
+```bat
+mysql.exe -u root -p < "C:\Users\luisa\OneDrive\Documents\Proyectos\guaracarumbo\schema_almacen.sql"
 ```
 
-El servidor queda disponible en `http://localhost:8000`.  
-Si abres el puerto o compartes la IP local (por ejemplo `http://192.168.0.10:8000`), otros equipos podrán usar el sistema con la misma información.
+El script crea el esquema con `utf8mb4_unicode_ci`, InnoDB, índices, claves foráneas, restricciones `UNIQUE` y reglas `CHECK`.
 
-La dirección principal (`/`) sirve la interfaz WMS de `preview_actualizacion.html` en modo productivo; sus cambios se sincronizan con `data_store.json` (o con MySQL si está configurado). La ruta `/index.html` carga la interfaz alternativa `app.js`; abrirla directamente no la conecta al servidor. No use `/preview_actualizacion.html` como una copia de pruebas: el servidor la sirve en producción cuando se abre la dirección principal.
+## Crear el usuario de aplicación
 
-Las recepciones y despachos de productos generan movimientos vinculados de sus retornables configurados por proveedor y lote. Un despacho se detiene si el lote no tiene existencias suficientes del retornable asociado; primero debe verificarse o registrarse el inventario de ese lote.
+Ejecute como administrador de MySQL y cambie la contraseña de ejemplo:
 
-### Modo lectura (sin servidor) – no recomendado
+```sql
+CREATE USER IF NOT EXISTS 'guaracarumbo_app'@'localhost'
+IDENTIFIED BY 'CAMBIE_ESTA_CONTRASEÑA';
 
-Puedes abrir `index.html` directamente, pero los datos vivirán solo en el navegador que lo abra. Para compartir información entre equipos debes usar `server.py`.
+GRANT SELECT, INSERT, UPDATE, DELETE
+ON guaracarumbo_Db.* TO 'guaracarumbo_app'@'localhost';
 
-## Características
+FLUSH PRIVILEGES;
+```
 
-- ✅ Recepción completa o parcial por paleta o caja
-- ✅ Despacho de paletas
-- ✅ Control de inventario en tiempo real
-- ✅ Historial de movimientos
-- ✅ Búsqueda y filtros
-- ✅ Historial de recepciones y despachos paginado (50 documentos por página)
-- ✅ Existencias filtrables y resumidas por proveedor
-- ✅ Mapa matricial por ala, zona, casillero y niveles apilables
-- ✅ Habladores tamaño carta con reimpresión por cambios
-- ✅ Exportación a CSV
-- ✅ Almacenamiento centralizado en `data_store.json`
+Si el servidor de Python se ejecuta en otra máquina, cree el usuario con la IP o `%` correspondiente y limite el acceso en el firewall.
 
-## Carga inicial de inventario
+## Configuración de Windows
 
-1. Registra primero los proveedores con el código de su marco metálico, su paleta de madera o ambos. Después registra cada producto con su proveedor y marca si utiliza uno o ambos retornables; los códigos se obtienen del proveedor y no se capturan en el producto. El mismo código/nombre de producto puede existir para proveedores distintos.
-2. En **Inventario**, descarga la plantilla CSV y completa una fila por producto y lote.
-3. Incluye **Código**, **Producto**, **Proveedor**, **Lote Proveedor**, **Lote Producción**, **Unidades** y **Total Piezas**. Código y proveedor permiten identificar la variante correcta; los lotes sirven para despachar con trazabilidad.
-4. Revisa el archivo antes de importarlo. La importación agrega las existencias al inventario actual y solicita confirmación; no reemplaza ni limpia lo ya cargado. Para un inventario inicial limpio, usa primero la acción de administración para limpiar el inventario.
-5. Si un material de soporte configurado ya está incluido como una fila propia en el archivo, carga su código/nombre para que el sistema no lo duplique. Si se omite, el sistema genera la existencia de paletas y marcos configurados a partir del producto principal.
-6. Si un renglón trae menos piezas que la capacidad de sus unidades, se conserva el total exacto y se calcula la cantidad de paletas/cajas ocupadas.
+Puede usar `start_server.bat`:
 
-En el catálogo, configura las piezas por paleta o caja y, si corresponde, las piezas por caja para productos paletizados. En **Recepción**, elige paletas o cajas y activa **Recepción parcial** para indicar las piezas reales; se permite que solo la última unidad quede incompleta. El inventario acumula piezas exactas y deriva sus unidades base del saldo total del lote. El despacho parcial por cajas sigue siendo opcional por producto.
+```bat
+cd /d C:\Users\luisa\OneDrive\Documents\Proyectos\guaracarumbo
+start_server.bat
+```
 
-## Conteo físico y mapa
+El archivo solicita el usuario y contraseña de MySQL si no están definidos como variables de entorno. Variables admitidas:
 
-- En **Operaciones**, inicie un conteo por producto/lote, ingrese unidades, piezas y ubicación. El sistema acepta piezas parciales hasta la capacidad de la última unidad y conserva el borrador.
-- Las ubicaciones nuevas se crean al aplicar el conteo usando `Ala (1-3) > Zona (1-3) > Casillero (C01-C99) > Nivel (1 o 2)`. El Nivel 2 requiere apilamiento habilitado y una unidad apilable ocupando el Nivel 1.
-- El mapa presenta cada casillero en una matriz: verde disponible, rojo ocupado y gris no apilable. **Aplicar ajustes** actualiza el stock y guarda la ubicación; revise el borrador antes de confirmar.
-- En conteos posteriores, el sistema compara código, lotes y piezas con la última impresión registrada. **Imprimir cambios** emite solo las ubicaciones con diferencias; **Imprimir todos** genera la tirada completa. Cada hablador se imprime grande, uno por página tamaño carta.
-- El mapa y el borrador se almacenan localmente y se sincronizan mediante `server.py` para que estén disponibles en otros equipos.
-- Recepciones y despachos muestran inicialmente los 50 documentos más recientes; use la paginación para consultar anteriores, o filtre por fecha y busque por los datos del documento/proveedor.
+- `MYSQL_HOST`
+- `MYSQL_PORT`
+- `MYSQL_USER`
+- `MYSQL_PASSWORD`
+- `MYSQL_DATABASE`
+- `PORT` (8000 por defecto)
 
-## Depuración de datos
+Ejemplo manual:
 
-- Al sincronizar el inventario, el sistema elimina los lotes sin unidades ni piezas disponibles y conserva los productos del catálogo y los documentos de recepción/despacho para mantener la trazabilidad. No se borran facturas ni historiales automáticamente: para eliminarlos se requiere una acción administrativa explícita.
+```bat
+set "MYSQL_HOST=localhost"
+set "MYSQL_PORT=3306"
+set "MYSQL_USER=guaracarumbo_app"
+set "MYSQL_PASSWORD=CAMBIE_ESTA_CONTRASEÑA"
+set "MYSQL_DATABASE=guaracarumbo_Db"
+set "PORT=8000"
+.venv\Scripts\python.exe server.py
+```
 
-## Esquema relacional MySQL
+## Copia de seguridad y migración
 
-`schema_almacen.sql` crea las tablas `ubicaciones` e `inventario`, incluye restricciones para la nomenclatura y el procedimiento `aplicar_conteo_paleta`. Este procedimiento valida el Nivel 2 y compara código, lotes y piezas antes de activar `requiere_reimpresion`. El sistema actual sigue guardando su estado operativo en JSON/LocalStorage; el esquema relacional queda disponible para despliegues que migren el inventario a MySQL.
+Antes de actualizar o migrar datos, cree siempre una copia de seguridad manual:
 
-## Notas
+```bat
+for /f "tokens=1-3 delims=/ " %a in ('date /t') do set "D=%a-%b-%c"
+copy /y data_store.json "backups\data_store.%D%.backup.json"
+```
 
-- Los datos se guardan automáticamente en el navegador (LocalStorage)
-- Para limpiar todos los datos, puedes usar la consola del navegador:
-  ```javascript
-  localStorage.clear();
-  ```
+La migración valida el JSON, crea otra copia automática con fecha/hora, valida IDs duplicados y relaciones entre productos, proveedores y documentos, y ejecuta todo dentro de una transacción.
+
+```bat
+.venv\Scripts\python.exe server.py --validate-json
+.venv\Scripts\python.exe server.py --migrate-json
+```
+
+La migración puede ejecutarse varias veces sin duplicar registros de movimientos ni catálogos. La copia automática queda en `backups\`.
+
+Si el JSON contiene referencias a IDs inexistentes, la migración se detiene y hace rollback sin modificar el estado MySQL.
+
+## Verificar conexión y backend
+
+Prueba técnica:
+
+```bat
+curl.exe http://localhost:8000/api/health
+```
+
+El resultado esperado cuando MySQL está activo es:
+
+```json
+{"backend":"mysql","status":"ok"}
+```
+
+Si MySQL está configurado y falla, `/api/health` devuelve `503` y `backend=mysql`; el servidor no cambia silenciosamente al JSON.
+
+Sin variables MySQL, el sistema puede conservar temporalmente `data_store.json` solo como modo de compatibilidad. Para producción, configure las cinco variables y use migración.
+
+## Respaldar la base MySQL
+
+```bat
+mysqldump.exe -u guaracarumbo_app -p --routines --triggers guaracarumbo_Db > guaracarumbo_Db.backup.sql
+```
+
+## Operación
+
+- Inicio normal: `start_server.bat`
+- Migración: `start_server.bat --migrate`
+- Validación JSON: `start_server.bat --validate`
+- Interfaz: `http://localhost:8000/`

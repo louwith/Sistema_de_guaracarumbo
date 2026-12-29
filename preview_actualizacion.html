@@ -1573,14 +1573,16 @@
                         finalizado: Boolean(conteoProduccion.finalizado),
                         fechaFinalizacion: conteoProduccion.fechaFinalizacion || null,
                         casillerosBase: conteoProduccion.casillerosBase || produccion.mapaAlmacen?.ubicaciones?.map(u => u.codigo).filter(Boolean) || [],
-                        registros: (conteoProduccion.registros || []).map((r, i) => ({
-                            id: r.id || `r-prod-${i}`,
-                            productoId: r.productoId || r.idProducto,
-                            lote: r.lote || (r.loteProveedor && r.loteProduccion ? `${r.loteProveedor} / ${r.loteProduccion}` : ''),
-                            casillero: r.casillero || r.ubicacion || r.codigo || '',
-                            cantidad: Number(r.cantidad || r.unidades || 0),
-                            observacion: r.observacion || r.observaciones || ''
-                        }))
+                        registros: (conteoProduccion.registros || [])
+                            .filter(r => r && typeof r === 'object')
+                            .map((r, i) => ({
+                                id: r.id || `r-prod-${i}`,
+                                productoId: r.productoId || r.idProducto,
+                                lote: r.lote || (r.loteProveedor && r.loteProduccion ? `${r.loteProveedor} / ${r.loteProduccion}` : ''),
+                                casillero: r.casillero || r.ubicacion || r.codigo || '',
+                                cantidad: Number(r.cantidad || r.unidades || 0),
+                                observacion: r.observacion || r.observaciones || ''
+                            }))
                     }
                 };
                 saveDB(false);
@@ -3392,7 +3394,9 @@
                         ? (piezasSistema || unidadesSistema)
                         : unidadesSistema;
                     return { ...p, proveedor, invItems, paletasSistema, unidadesSistema, piezasSistema };
-                }).filter(p => p.invItems.length > 0 || db.conteo.registros.some(r => String(r.productoId) === String(p.id)));
+                }).filter(p => p.componenteProveedor === true ||
+                    p.invItems.length > 0 ||
+                    db.conteo.registros.some(r => String(r.productoId) === String(p.id)));
             },
             computeReconciliation() {
                 const prods = this.getProductosConStock();

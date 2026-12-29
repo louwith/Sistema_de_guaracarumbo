@@ -3,82 +3,61 @@ setlocal
 
 cd /d "%~dp0"
 
-set "VENV_DIR=.venv"
-set "VENV_PYTHON=%~dp0%VENV_DIR%\Scripts\python.exe"
-
-if exist "%VENV_PYTHON%" (
-    "%VENV_PYTHON%" -c "import sys" >nul 2>&1
-    if errorlevel 1 (
-        call :backup_invalid_venv
-        if errorlevel 1 (
-            echo ERROR: Could not move the invalid virtual environment.
-            goto :error
-        )
-    )
+if not exist backups (
+    mkdir backups
 )
+
+set "VENV_PYTHON=%~dp0.venv\Scripts\python.exe"
 
 if not exist "%VENV_PYTHON%" (
-    echo Creating virtual environment...
-    where python >nul 2>&1
-    if not errorlevel 1 (
-        python -m venv .venv
-    ) else (
-        where py >nul 2>&1
-        if errorlevel 1 (
-            echo ERROR: Python 3 was not found. Install Python and enable "Add Python to PATH".
-            goto :error
-        )
-        py -3 -m venv .venv
-    )
+    echo Creando entorno virtual...
+    where py >nul 2>&1
     if errorlevel 1 (
-        echo ERROR: Could not create the virtual environment.
+        echo ERROR: Python 3 no fue encontrado.
         goto :error
     )
+    py -3 -m venv .venv
 )
 
-"%VENV_PYTHON%" -c "import flask, flask_cors" >nul 2>&1
+"%VENV_PYTHON%" -c "import flask, flask_cors, pymysql" >nul 2>&1
 if errorlevel 1 (
-    python -c "import flask, flask_cors" >nul 2>&1
-    if not errorlevel 1 (
-        echo Using the installed Python packages.
-        set "VENV_PYTHON=python"
-    ) else (
-        echo Installing required packages...
-        "%VENV_PYTHON%" -m pip install -r requirements.txt
-        if errorlevel 1 (
-            echo ERROR: Could not install the required packages.
-            goto :error
-        )
-    )
+    echo Instalando dependencias...
+    "%VENV_PYTHON%" -m pip install -r requirements.txt
+    if errorlevel 1 goto :error
 )
 
-echo Starting API + frontend server on port 8000...
+if "%MYSQL_HOST%"=="" set "MYSQL_HOST=localhost"
+if "%MYSQL_PORT%"=="" set "MYSQL_PORT=3306"
+if "%MYSQL_DATABASE%"=="" set "MYSQL_DATABASE=guaracarumbo_Db"
+
+if "%MYSQL_USER%"=="" set /p "MYSQL_USER=Usuario MySQL: "
+if "%MYSQL_PASSWORD%"=="" set /p "MYSQL_PASSWORD=Contraseña MySQL: "
+
+if "%1"=="--validate" (
+    "%VENV_PYTHON%" server.py --validate-json
+    if errorlevel 1 goto :error
+    endlocal
+    exit /b 0
+)
+
+if "%1"=="--migrate" (
+    echo Ejecutando copia de seguridad y migracion...
+    "%VENV_PYTHON%" server.py --migrate-json
+    if errorlevel 1 goto :error
+    endlocal
+    exit /b 0
+)
+
+if "%PORT%"=="" set "PORT=8000"
+echo Iniciando API + frontend en puerto %PORT%...
 "%VENV_PYTHON%" server.py
-if errorlevel 1 (
-    echo ERROR: The server stopped with an error. Check whether port 8000 is already in use.
-    goto :error
-)
+if errorlevel 1 goto :error
 
 endlocal
-pause
 exit /b 0
 
 :error
 echo.
+echo ERROR: revise la configuracion de MySQL y los registros del servidor.
 pause
 exit /b 1
-
-:backup_invalid_venv
-set "INVALID_VENV_DIR=.venv.invalid"
-if exist "%INVALID_VENV_DIR%" (
-    set "INVALID_VENV_DIR="
-    for /L %%N in (1,1,9999) do if not defined INVALID_VENV_DIR if not exist ".venv.invalid.%%N" set "INVALID_VENV_DIR=.venv.invalid.%%N"
-)
-if not defined INVALID_VENV_DIR (
-    echo ERROR: Could not find an available backup name for the invalid virtual environment.
-    exit /b 1
-)
-echo Existing virtual environment is invalid and will be preserved as %INVALID_VENV_DIR%.
-ren "%VENV_DIR%" "%INVALID_VENV_DIR%"
-if errorlevel 1 exit /b 1
-exit /b 0
