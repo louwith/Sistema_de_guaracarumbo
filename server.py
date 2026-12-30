@@ -153,7 +153,127 @@ def _as_dict_row(value):
     return deepcopy(value) if isinstance(value, dict) else {}
 
 
-def load_state():
+def _reconcile_component_inventory(state):
+    inventory = state.get("inventario")
+    products = state.get("productos")
+    if not isinstance(inventory, dict) or not isinstance(products, list):
+        return state
+
+    component_products = {
+        (str(product.get("proveedorId") or ""), str(product.get("tipoComponente") or ""), str(product.get("codigo") or "").strip().upper()):
+        product
+        for product in products
+        if product.get("componenteProveedor") is True
+    }
+    commercial_products = {
+        str(product.get("id")): product
+        for product in products
+        if product.get("componenteProveedor") is not True
+    }
+
+    component_names = {
+        str(product.get("nombre") or "").strip().casefold()
+        for product in products
+        if product.get("componenteProveedor") is True
+    }
+    for key in list(inventory.keys()):
+        if str(key).strip().casefold() in component_names:
+            del inventory[key]
+
+    rebuilt = {}
+    for item_key, item in inventory.items():
+        if not isinstance(item, dict):
+            continue
+
+        item_product = commercial_products.get(str(item.get("idProducto") or ""))
+        lotes = item.get("lotes") if isinstance(item.get("lotes"), dict) else {}
+        if lotes:
+            for lot_key, lote in lotes.items():
+                if not isinstance(lote, dict):
+                    continue
+                product = commercial_products.get(str(lote.get("productoId") or item.get("idProducto") or ""))
+                if not product:
+                    continue
+                quantity = max(
+                    0.0,
+                    _number(lote.get("cantidadPaletas"), _number(lote.get("cantidadUnidades"), _number(lote.get("cantidad"), 0))),
+                )
+                if quantity <= 0:
+                    continue
+                supplier_id = str(lote.get("proveedorId") or product.get("proveedorId") or "")
+                lote_supplier = str(lote.get("loteProveedor") or "").strip().upper()
+                lote_production = str(lote.get("loteProduccion") or "").strip().upper()
+                for component_type in ("madera", "marcoMetalico"):
+                    config = (product.get("componentes") or {}).get(component_type) or {}
+                    component_quantity = max(0, int(_number(config.get("cantidad"), 0)))
+                    code = str(config.get("codigo") or "").strip().upper()
+                    if component_quantity <= 0 or not code:
+                        continue
+                    component = component_products.get((supplier_id, component_type, code))
+                    if not component:
+                        continue
+                    amount = quantity * component_quantity
+                    rebuilt.setdefault(str(component.get("nombre") or "").strip().casefold(), {
+                        "nombre": component["nombre"],
+                        "cantidad": 0.0,
+                        "idProducto": component["id"],
+                        "totalPiezas": 0.0,
+                        "lotes": {},
+                        "observaciones": f"{component.get('tipoComponente')} conciliado con inventario comercial",
+                        "ultimaActualizacion": datetime.now().isoformat(),
+                    })
+                    component_item = rebuilt[str(component["nombre"]).strip().casefold()]
+                    new_lot_key = f"{lote_supplier}|{lote_production}|{supplier_id}"
+                    lot = component_item["lotes"].get(new_lot_key, {
+                        "loteProveedor": lote_supplier,
+                        "loteProduccion": lote_production,
+                        "cantidadPaletas": 0.0,
+                        "cantidadUnidades": 0.0,
+                        "productoId": component["id"],
+                        "proveedorId": supplier_id,
+                        "totalPiezas": 0.0,
+                        "unidad": "pieza",
+                    })
+                    lot["cantidadPaletas"] += amount
+                    lot["cantidadUnidades"] += amount
+                    lot["totalPiezas"] += amount
+                    component_item["lotes"][new_lot_key] = lot
+                    component_item["cantidad"] += amount
+                    component_item["totalPiezas"] += amount
+        elif item_product:
+            quantity = max(0.0, _number(item.get("cantidad"), 0))
+            supplier_id = str(item.get("proveedorId") or item_product.get("proveedorId") or "")
+            if quantity <= 0:
+                continue
+            for component_type in ("madera", "marcoMetalico"):
+                config = (item_product.get("componentes") or {}).get(component_type) or {}
+                component_quantity = max(0, int(_number(config.get("cantidad"), 0)))
+                code = str(config.get("codigo") or "").strip().upper()
+                if component_quantity <= 0 or not code:
+                    continue
+                component = component_products.get((supplier_id, component_type, code))
+                if not component:
+                    continue
+                amount = quantity * component_quantity
+                key = str(component["nombre"]).strip().casefold()
+                rebuilt.setdefault(key, {
+                    "nombre": component["nombre"],
+                    "cantidad": 0.0,
+                    "idProducto": component["id"],
+                    "totalPiezas": 0.0,
+                    "lotes": {},
+                    "observaciones": f"{component.get('tipoComponente')} conciliado con inventario comercial",
+                    "ultimaActualizacion": datetime.now().isoformat(),
+                })
+                rebuilt[key]["cantidad"] += amount
+                rebuilt[key]["totalPiezas"] += amount
+
+    inventory.update(rebuilt)
+    state["inventario"] = inventory
+    return state
+
+
+def load_state(include_habladores=True):
     if not MYSQL_MODE:
         raise RuntimeError(
             "MySQL no está configurado. Defina MYSQL_USER, MYSQL_PASSWORD y MYSQL_DATABASE "
@@ -287,8 +407,10 @@ def load_state():
                 "observaciones": r["observaciones"] or "", "obs": r["observaciones"] or "",
             } for r in cursor.fetchall()]
 
-            cursor.execute("SELECT * FROM habladores")
-            habladores = [r["datos"] for r in cursor.fetchall()]
+            habladores = []
+            if include_habladores:
+                cursor.execute("SELECT * FROM habladores")
+                habladores = [r["datos"] for r in cursor.fetchall()]
             cursor.execute("SELECT * FROM ubicaciones")
             ubicaciones = [{
                 "id": r["id"], "ala": r["ala"], "zona": r["zona"], "casillero": r["casillero"],
@@ -314,13 +436,14 @@ def load_state():
                 ]
 
             cursor.close()
-            return {
+            state = {
                 "inventario": inventario, "historial": historial, "productos": productos,
                 "recepciones": recepciones, "despachos": despachos, "tiposProveedor": tipos,
                 "choferes": choferes, "destinos": destinos, "proveedores": proveedores,
                 "clientes": clientes, "usuarios": usuarios, "habladores": habladores,
                 "mapaAlmacen": {"ubicaciones": ubicaciones}, "conteoFisico": conteo,
             }
+            return state
         finally:
             conn.close()
 
@@ -981,7 +1104,18 @@ def _merge_wms_state(production, wms):
 
     # Rebuild missing returnable component balances from reception/dispatch documents.
     # This keeps the previous flow intact even if an older client payload omitted
-    # component inventory entries, but does not duplicate entries already present.
+    # component inventory entries, but never adds a second balance for a component
+    # that was already loaded by the WMS inventory.
+    component_ids_in_inventory = set()
+    for item in inventory.values():
+        if not isinstance(item, dict):
+            continue
+        if item.get("idProducto") is not None:
+            component_ids_in_inventory.add(str(item.get("idProducto")))
+        for lot in (item.get("lotes") or {}).values():
+            if isinstance(lot, dict) and lot.get("productoId") is not None:
+                component_ids_in_inventory.add(str(lot.get("productoId")))
+
     component_by_id = {
         str(product.get("id")): product
         for product in converted_products
@@ -1046,6 +1180,8 @@ def _merge_wms_state(production, wms):
             )
 
     for (provider_id, provider_lot, production_lot, component_id), balance in component_balances.items():
+        if component_id in component_ids_in_inventory:
+            continue
         balance = max(0, balance)
         if balance <= 0:
             continue
@@ -1203,10 +1339,18 @@ def index():
     return response
 
 
+@app.route('/favicon.ico')
+def favicon():
+    return ('', 204)
+
+
 @app.route('/<path:path>')
 def static_proxy(path):
     if os.path.isfile(path):
-        return send_from_directory('.', path)
+        response = send_from_directory('.', path)
+        if str(path).lower().endswith(('.html', '.js', '.css')):
+            response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        return response
     return send_from_directory('.', 'index.html')
 
 
@@ -1228,7 +1372,13 @@ def health():
 @app.route('/api/state', methods=['GET'])
 def get_state():
     try:
-        return jsonify(load_state())
+        light = str(request.args.get("light", "")).strip().lower() in ("1", "true", "yes")
+        state = load_state(include_habladores=not light)
+        if light:
+            state.pop("habladores", None)
+        response = jsonify(state)
+        response.headers["X-State-Light"] = "1" if light else "0"
+        return response
     except Exception as exc:
         app.logger.exception("Error al leer el estado")
         return jsonify({"status": "error", "message": str(exc)}), 500
@@ -1269,7 +1419,7 @@ def save_wms_state_endpoint():
     if not isinstance(payload, dict) or not isinstance(payload.get("wms"), dict):
         return jsonify({"status": "error", "message": "El estado WMS enviado no es válido."}), 400
     try:
-        state = _merge_wms_state(load_state(), payload["wms"])
+        state = _merge_wms_state(load_state(include_habladores=False), payload["wms"])
     except (TypeError, ValueError, KeyError, RuntimeError) as exc:
         return jsonify({"status": "error", "message": str(exc)}), 400
     try:
@@ -1277,6 +1427,81 @@ def save_wms_state_endpoint():
         return jsonify({"status": "ok", "backend": "mysql" if MYSQL_MODE else "json"})
     except Exception as exc:
         app.logger.exception("Error al guardar el estado WMS")
+        return jsonify({"status": "error", "message": str(exc)}), 500
+
+
+@app.route('/api/admin/cleanup', methods=['POST'])
+def admin_cleanup_endpoint():
+    payload = request.get_json(silent=True) or {}
+    username = str(payload.get("username") or "").strip()
+    password = str(payload.get("password") or "").strip()
+    conn = None
+
+    if not username or not password:
+        return jsonify({"status": "error", "message": "Usuario y contraseña son obligatorios."}), 401
+
+    admin_password = str(os.environ.get("ADMIN_PASSWORD", "ADMIN123")).strip()
+    fallback_admins = {
+        "Luis Martinez": "luis123",
+        "Mariangel Arevalo": "mariangel123",
+    }
+
+    try:
+        conn = _get_connection()
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT nombre, usuario, rol FROM usuarios WHERE activo=TRUE "
+                "AND (nombre=%s OR usuario=%s)",
+                (username, username),
+            )
+            user = cursor.fetchone()
+
+        authorized = (
+            password == admin_password
+            and (
+                username in fallback_admins
+                or (
+                    user is not None
+                    and str(user.get("rol") or "").casefold() == "admin"
+                )
+            )
+        )
+        if not authorized:
+            authorized = fallback_admins.get(username) == password
+        if not authorized:
+            conn.close()
+            return jsonify({"status": "error", "message": "Solo un administrador autorizado puede depurar el sistema."}), 403
+
+        with conn.cursor() as cursor:
+            cursor.execute("SET FOREIGN_KEY_CHECKS=0")
+            cursor.execute("DELETE FROM productos WHERE componente_proveedor=TRUE AND id LIKE 'comp-prov-prov-%'")
+            tables = (
+                "despacho_detalles",
+                "recepcion_detalles",
+                "conteo_registros",
+                "movimientos",
+                "inventario_paletas",
+                "inventario_lotes",
+                "despachos",
+                "recepciones",
+                "conteos_fisicos",
+                "habladores",
+                "choferes",
+                "destinos",
+            )
+            for table in tables:
+                cursor.execute(f"DELETE FROM {table}")
+            cursor.execute("SET FOREIGN_KEY_CHECKS=1")
+        conn.commit()
+        conn.close()
+        return jsonify({"status": "ok", "message": "Sistema depurado correctamente."})
+    except Exception as exc:
+        try:
+            conn.rollback()
+            conn.close()
+        except Exception:
+            pass
+        app.logger.exception("Error al depurar el sistema")
         return jsonify({"status": "error", "message": str(exc)}), 500
 
 

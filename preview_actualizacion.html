@@ -731,7 +731,7 @@
                             <i data-lucide="upload" class="h-4 w-4"></i> Cargar inventario
                         </button>
                         <input id="cargarInventarioArchivo" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="almacen.cargarInventarioArchivo(event)">
-                        <p id="inventoryImportScope" class="w-full text-right text-[10px] text-slate-500">La carga agrega lotes nuevos o actualiza el lote exacto; conserva los demás lotes y retornables.</p>
+                        <p id="inventoryImportScope" class="w-full text-right text-[10px] text-slate-500">La carga reemplaza el inventario completo; conserva únicamente los lotes y retornables del nuevo archivo.</p>
                     </div>
                     <div class="grid grid-cols-2 md:grid-cols-4 gap-3 p-4 bg-slate-50 border-b border-slate-200">
                         <div class="rounded-xl bg-white border border-slate-200 p-3"><div class="text-[10px] uppercase font-bold text-slate-500">Productos con stock</div><div id="invResumenProductos" class="text-lg font-extrabold text-slate-900">0</div></div>
@@ -1177,8 +1177,8 @@
                     </div>
                     <div id="clearInventoryControls" class="bg-amber-50 border border-amber-200 p-3 rounded-xl space-y-2">
                         <div class="font-bold text-amber-900">Limpiar Todos los Movimientos</div>
-                        <p class="text-amber-700">Reinicia el inventario y el historial a cero (conserva el catálogo).</p>
-                        <button onclick="almacen.limpiarMovimientos()" class="w-full bg-amber-600 hover:bg-amber-500 text-white font-bold py-2 rounded-lg">Reiniciar Inventario a 0</button>
+                        <p class="text-amber-700">Vacía inventario, recepciones, despachos, movimientos, conteos, habladores, choferes y destinos. Conserva proveedores, clientes, productos y usuarios.</p>
+                        <button onclick="almacen.limpiarMovimientos()" class="w-full bg-amber-600 hover:bg-amber-500 text-white font-bold py-2 rounded-lg">Depurar Sistema a Cero</button>
                     </div>
                 </div>
             </div>
@@ -1557,7 +1557,7 @@
                 const response = await fetch('/api/wms-state', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ wms: db })
+                    body: JSON.stringify({ wms: db, replaceInventory: true })
                 });
                 if (!response.ok) {
                     const detail = await response.json().catch(() => ({}));
@@ -1579,6 +1579,9 @@
         async function loadDB(forceProduction = false) {
             try {
                 const reiniciarVistaPrevia = new URLSearchParams(window.location.search).get('reiniciarVistaPrevia') === '1';
+                if (PRODUCTION_MODE) {
+                    localStorage.removeItem(STORAGE_KEY_WMS);
+                }
                 const raw = forceProduction || PRODUCTION_MODE || reiniciarVistaPrevia ? null : localStorage.getItem(STORAGE_KEY_WMS);
                 if (raw) {
                     db = JSON.parse(raw);
@@ -1588,7 +1591,7 @@
                 console.warn('No se pudo leer el estado guardado de la vista previa; se volverá a cargar producción.', error);
             }
 
-            const respuesta = await fetch('/api/state', { cache: 'no-store' });
+            const respuesta = await fetch('/api/state?light=1', { cache: 'no-store' });
             if (!respuesta.ok) throw new Error(`No se pudo cargar producción: HTTP ${respuesta.status}`);
             const produccion = await respuesta.json();
             if (!produccion || typeof produccion !== 'object' || !produccion.inventario) {
@@ -1815,8 +1818,7 @@
                     db.usuarios.map(u => `<option value="${u.nombre}">${u.nombre}</option>`).join('');
                 if (PRODUCTION_MODE) {
                     document.getElementById('demoResetControls')?.classList.add('hidden');
-                    document.getElementById('clearInventoryControls')?.classList.add('hidden');
-                    document.getElementById('inventoryImportScope').textContent = 'La carga actualiza únicamente el lote exacto indicado y conserva los demás lotes y retornables del inventario productivo.';
+                    document.getElementById('inventoryImportScope').textContent = 'La carga reemplaza el inventario completo y conserva únicamente los lotes y retornables incluidos en el nuevo archivo.';
                 }
                 document.getElementById('fechaFactura').value = new Date().toISOString().slice(0, 10);
                 document.getElementById('fechaProduccion').value = new Date().toISOString().slice(0, 10);
@@ -1895,7 +1897,14 @@
             },
             abrirModal(id) { document.getElementById(id).classList.remove('hidden'); lucide.createIcons(); },
             cerrarModal(id) { document.getElementById(id).classList.add('hidden'); },
-            abrirAdmin() { this.abrirModal('adminModal'); },
+            abrirAdmin() {
+                const usuario = db.usuarios.find(u => u.nombre === db.usuarioActual);
+                if (!usuario || usuario.rol !== 'admin') {
+                    showToast('Solo los administradores pueden abrir esta sección.', 'error');
+                    return;
+                }
+                this.abrirModal('adminModal');
+            },
 
             refreshAll() {
                 this.renderDashboard();
@@ -3311,7 +3320,7 @@
                     ['Piezas_por_unidad', 'Opcional; se usa para referencia si el producto lo tiene definido.'],
                     ['Total_Piezas', 'Saldo actual de piezas. Es obligatorio y no se calcula automáticamente.'],
                     ['Fecha_Recepcion', 'Opcional. Formato recomendado: AAAA-MM-DD.'],
-                    ['Comportamiento', 'La carga agrega lotes nuevos o actualiza solo el lote con producto, proveedor y ambos lotes coincidentes. Los lotes omitidos y retornables se conservan.'],
+                    ['Comportamiento', 'La carga reemplaza el inventario completo con los lotes del archivo. Los saldos anteriores no se conservan.'],
                     ['Alcance', PRODUCTION_MODE ? 'La carga actualiza el estado productivo del servidor.' : 'La carga modifica únicamente la copia de prueba guardada en este navegador; no escribe en producción.']
                 ];
                 const guia = XLSX.utils.aoa_to_sheet(instrucciones);
@@ -3430,11 +3439,149 @@
                     });
                     if (errors.length) throw new Error(`No se cargó ningún dato. ${errors.slice(0, 5).join(' ')}${errors.length > 5 ? ` Hay ${errors.length - 5} error(es) adicional(es).` : ''}`);
                     if (!imported.length) throw new Error('No se encontraron filas válidas para cargar.');
-                    const alcance = PRODUCTION_MODE
-                        ? 'La carga actualizará el inventario productivo: los lotes coincidentes reemplazarán sus saldos y los demás lotes y retornables se conservarán.'
-                        : 'Los lotes coincidentes actualizarán sus saldos; los demás y los retornables se conservarán en esta copia de prueba. Producción no será modificada.';
+
+                    const returnableLoads = [];
+                    workbook.SheetNames.forEach(sheetName => {
+                        if (!normalizeText(sheetName).includes('retorn')) return;
+                        const returnableSheet = workbook.Sheets[sheetName];
+                        const returnableRows = XLSX.utils.sheet_to_json(returnableSheet, { defval: '', raw: true });
+                        if (!returnableRows.length) return;
+                        const sheetNormalized = normalizeText(sheetName).replace(/[^a-z0-9]/g, '');
+                        const detailSheet = sheetNormalized.includes('detalle');
+
+                        const headers = Object.keys(returnableRows[0]);
+                        const returnableColumns = new Map(headers.map(header => [canonicalHeader(header), header]));
+                        const readReturnable = (row, aliases) => {
+                            const key = aliases.map(alias => canonicalHeader(alias)).find(alias => returnableColumns.has(alias));
+                            return key ? row[returnableColumns.get(key)] : '';
+                        };
+
+                        returnableRows.forEach(row => {
+                            const supplierText = String(readReturnable(row, ['Abreviacion', 'Abreviatura', 'Proveedor']) || '').trim();
+                            const supplier = db.proveedores.find(item =>
+                                normalizeText(item.abrev) === normalizeText(supplierText) ||
+                                normalizeText(item.nombre) === normalizeText(supplierText)
+                            );
+                            if (!supplier) return;
+
+                            const detailType = String(readReturnable(row, ['Tipo', 'Tipo_Retornable', 'Retornable', 'Categoria']) || '').trim();
+                            const detailCode = String(readReturnable(row, ['Codigo', 'Codigo_Retornable', 'Material']) || '').trim();
+                            const detailQuantity = parseNumber(readReturnable(row, ['Cantidad_Retornable', 'Cantidad', 'Total_Retornables', 'Unidades']));
+
+                            if (detailSheet && (detailType || detailCode || Number.isFinite(detailQuantity))) {
+                                const typeText = normalizeText(detailType);
+                                let componentType = '';
+                                if (typeText.includes('madera') || typeText.includes('paleta')) componentType = 'madera';
+                                else if (typeText.includes('metal') || typeText.includes('marco')) componentType = 'marcoMetalico';
+                                if (componentType) {
+                                    const code = detailCode || String(supplier.materialesRetornables?.[componentType] || '').trim();
+                                    if (code && Number.isFinite(detailQuantity) && detailQuantity >= 0) {
+                                        returnableLoads.push({ supplier, componentType, code, quantity: detailQuantity });
+                                    }
+                                }
+                            }
+
+                            const woodQuantity = parseNumber(readReturnable(row, ['Paletas_de_Madera', 'Madera']));
+                            if (!detailSheet && Number.isFinite(woodQuantity) && woodQuantity >= 0) {
+                                const code = String(supplier.materialesRetornables?.madera || '').trim();
+                                if (code) returnableLoads.push({ supplier, componentType: 'madera', code, quantity: woodQuantity });
+                            }
+                            const metalQuantity = parseNumber(readReturnable(row, ['Marcos_Metalicos', 'Marco_Metalico', 'Marcos_Metalicos']));
+                            if (!detailSheet && Number.isFinite(metalQuantity) && metalQuantity >= 0) {
+                                const code = String(supplier.materialesRetornables?.marcoMetalico || '').trim();
+                                if (code) returnableLoads.push({ supplier, componentType: 'marcoMetalico', code, quantity: metalQuantity });
+                            }
+                        });
+                    });
+
+                    const mergedReturnables = new Map();
+                    returnableLoads.forEach(load => {
+                        const key = `${load.supplier.id}|${load.componentType}|${normalizeText(load.code)}`;
+                        const previous = mergedReturnables.get(key);
+                        mergedReturnables.set(key, previous ? previous + load.quantity : load.quantity);
+                    });
+
+                    mergedReturnables.forEach((quantity, key) => {
+                        const [supplierId, componentType, normalizedCode] = key.split('|');
+                        const supplier = db.proveedores.find(item => String(item.id) === supplierId);
+                        if (!supplier) return;
+                        const originalCode = returnableLoads.find(load =>
+                            String(load.supplier.id) === supplierId &&
+                            load.componentType === componentType &&
+                            normalizeText(load.code) === normalizedCode
+                        )?.code || '';
+                        if (!originalCode) return;
+
+                        const componentName = componentType === 'madera'
+                            ? `Madera ${supplier.abrev || supplier.nombre} (${originalCode})`
+                            : `Marco metálico ${supplier.abrev || supplier.nombre} (${originalCode})`;
+                        const supplierPrefix = String(supplier.id || '').replace(/^prov-/, '');
+                        const componentId = `comp-prov-${supplierPrefix}-${componentType}-${originalCode}`;
+                        let component = db.productos.find(product => String(product.id) === componentId);
+                        if (!component) {
+                            component = {
+                                id: componentId,
+                                codigo: originalCode,
+                                nombre: componentName,
+                                descripcion: `${componentType === 'madera' ? 'Madera' : 'Marco metálico'} registrada para ${supplier.nombre}`,
+                                proveedorId: supplier.id,
+                                piezasPorPaleta: 1,
+                                piezasPorCaja: 0,
+                                permiteDespachoPorCaja: false,
+                                tienePaleta: false,
+                                apilable: true,
+                                componenteProveedor: true,
+                                tipoComponente: componentType,
+                                componentes: { madera: { cantidad: 0 }, marcoMetalico: { cantidad: 0 }, paleta: { cantidad: 0 } },
+                                unidadInventario: 'pieza'
+                            };
+                            db.productos.push(component);
+                        } else {
+                            component.codigo = originalCode;
+                            component.nombre = componentName;
+                            component.componenteProveedor = true;
+                            component.tipoComponente = componentType;
+                            component.proveedorId = supplier.id;
+                            component.unidadInventario = 'pieza';
+                        }
+
+                        supplier.materialesRetornables = supplier.materialesRetornables || {};
+                        supplier.materialesRetornables[componentType] = originalCode;
+                    });
+
+                    const alcance = 'La carga reemplazará el inventario completo: solo quedarán los lotes nuevos del archivo y sus retornables.';
                     const confirmed = confirm(`Se cargarán ${imported.length} lote(s). ${alcance} ¿Continuar?`);
                     if (!confirmed) return;
+                    db.inventario = [];
+                    mergedReturnables.forEach((quantity, key) => {
+                        const [supplierId, componentType, normalizedCode] = key.split('|');
+                        const supplier = db.proveedores.find(item => String(item.id) === supplierId);
+                        if (!supplier || quantity <= 0) return;
+                        const originalCode = returnableLoads.find(load =>
+                            String(load.supplier.id) === supplierId &&
+                            load.componentType === componentType &&
+                            normalizeText(load.code) === normalizedCode
+                        )?.code || '';
+                        if (!originalCode) return;
+                        const componentId = `comp-prov-${String(supplier.id || '').replace(/^prov-/, '')}-${componentType}-${originalCode}`;
+                        const component = db.productos.find(product => String(product.id) === componentId);
+                        const componentName = component?.nombre ||
+                            (componentType === 'madera'
+                                ? `Madera ${supplier.abrev || supplier.nombre} (${originalCode})`
+                                : `Marco metálico ${supplier.abrev || supplier.nombre} (${originalCode})`);
+                        db.inventario.push({
+                            id: `RET-${componentId}`,
+                            inventarioNombre: componentName,
+                            productoId: componentId,
+                            proveedorId: supplier.id,
+                            loteProveedor: '',
+                            loteProduccion: '',
+                            cantidad: quantity,
+                            piezas: quantity,
+                            unidad: 'pieza',
+                            fechaIngreso: ''
+                        });
+                    });
                     let added = 0;
                     let updated = 0;
                     imported.forEach((row, index) => {
@@ -3581,14 +3728,57 @@
                 conteo.refreshAll();
                 showToast('Datos demo restaurados por completo.', 'success');
             },
-            limpiarMovimientos() {
-                if (PRODUCTION_MODE) {
-                    showToast('La limpieza masiva está deshabilitada en producción.', 'error');
+            async limpiarMovimientos() {
+                const usuario = db.usuarios.find(u => u.nombre === db.usuarioActual);
+                if (!usuario || usuario.rol !== 'admin') {
+                    showToast('Solo los administradores pueden depurar el sistema.', 'error');
                     return;
                 }
-                db.inventario = []; db.recepciones = []; db.despachos = []; db.historial = [];
-                saveDB(); this.cerrarModal('adminModal'); this.refreshAll();
-                showToast('Inventario y movimientos reiniciados a cero.', 'info');
+                const password = prompt('Ingrese la contraseña de administrador para confirmar la depuración:');
+                if (!password) return;
+                const confirmacion = confirm(
+                    'Se vaciarán inventario, recepciones, despachos, movimientos, conteos, habladores, choferes y destinos.\n\n' +
+                    'Se conservarán proveedores, clientes, productos y usuarios.\n\n¿Confirmar depuración?'
+                );
+                if (!confirmacion) return;
+
+                try {
+                    if (PRODUCTION_MODE) {
+                        clearTimeout(productionSyncTimer);
+                        productionSyncPending = false;
+                        const response = await fetch('/api/admin/cleanup', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ username: db.usuarioActual, password })
+                        });
+                        const result = await response.json().catch(() => ({}));
+                        if (!response.ok) throw new Error(result.message || `HTTP ${response.status}`);
+                        await loadDB(true);
+                        db.usuarioActual = usuario.nombre;
+                        saveDB(false);
+                        this.cerrarModal('adminModal');
+                        this.refreshAll();
+                        conteo.refreshAll();
+                        showToast(result.message || 'Sistema depurado correctamente.', 'success');
+                        return;
+                    }
+
+                    db.inventario = [];
+                    db.recepciones = [];
+                    db.despachos = [];
+                    db.historial = [];
+                    db.choferes = [];
+                    db.destinos = [];
+                    db.conteo = { finalizado: false, fechaFinalizacion: null, casillerosBase: [], registros: [] };
+                    saveDB();
+                    this.cerrarModal('adminModal');
+                    this.refreshAll();
+                    conteo.refreshAll();
+                    showToast('Inventario y movimientos reiniciados a cero.', 'success');
+                } catch (error) {
+                    console.error('Error al depurar el sistema:', error);
+                    showToast(`No se pudo depurar: ${error.message}`, 'error');
+                }
             }
         };
 

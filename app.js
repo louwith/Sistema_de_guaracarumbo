@@ -22,7 +22,8 @@ class RemoteSyncService {
     async initialize() {
         if (!this.enabled) return;
         try {
-            const response = await fetch(this.apiUrl, { cache: 'no-store' });
+            const lightUrl = `${this.apiUrl}${this.apiUrl.includes('?') ? '&' : '?'}light=1`;
+            const response = await fetch(lightUrl, { cache: 'no-store' });
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const state = await response.json();
             this.applyStateToLocalStorage(state);
@@ -48,7 +49,6 @@ class RemoteSyncService {
             [this.manager.clientesKey]: state.clientes ?? [],
             [this.manager.mapaAlmacenKey]: state.mapaAlmacen ?? { ubicaciones: [] },
             [this.manager.conteoFisicoKey]: state.conteoFisico ?? null,
-            [this.manager.habladoresKey]: state.habladores ?? []
         };
 
         Object.entries(map).forEach(([key, value]) => {
@@ -58,6 +58,13 @@ class RemoteSyncService {
                 console.error(`No se pudo escribir la clave ${key} al sincronizar`, error);
             }
         });
+        if (Object.prototype.hasOwnProperty.call(state, 'habladores')) {
+            try {
+                localStorage.setItem(this.manager.habladoresKey, JSON.stringify(state.habladores ?? []));
+            } catch (error) {
+                console.error('No se pudo escribir la clave habladores al sincronizar', error);
+            }
+        }
     }
 
     schedulePush() {
@@ -355,7 +362,10 @@ class AlmacenManager {
         const cantidadLotes = lotesProducto.reduce((total, lote) =>
             total + Math.max(0, Number(lote.cantidadUnidades) || Number(lote.cantidadPaletas) || Number(lote.cantidad) || 0), 0
         );
-        if (lotes.length) return cantidadLotes;
+        if (lotes.length) {
+            const existenciaDirecta = producto.componenteProveedor ? Math.max(0, Number(item.piezasSinLote || 0)) : 0;
+            return cantidadLotes + existenciaDirecta;
+        }
         if (item.productoId != null && String(item.productoId) !== String(producto.id)) return 0;
         if (item.proveedorId && item.proveedorId !== producto.proveedorId) return 0;
         if (productosMismoNombre.length > 1 && !item.productoId && !item.proveedorId) return 0;
@@ -716,12 +726,9 @@ class AlmacenManager {
             };
             const observacion = `${etiqueta} configurada para ${producto.nombre}`;
             const ok = tipoMovimiento === 'recepcion'
-                ? this.agregarProducto(componente.nombre, cantidad, observacion, lote.loteProveedor, lote.loteProduccion, false, metadata)
-                : this.retirarProducto(componente.nombre, cantidad, observacion,
-                    lote.loteProveedor || lote.loteProduccion ? lote.loteProveedor : '',
-                    lote.loteProveedor || lote.loteProduccion ? lote.loteProduccion : '',
-                    producto.proveedorId,
-                    componente.id);
+                ? this.agregarProducto(componente.nombre, cantidad, observacion, '', '', false, metadata)
+                : this.retirarProducto(componente.nombre, cantidad, observacion, '', '',
+                    producto.proveedorId, componente.id);
             if (ok) {
                 detalle.push({
                     producto: componente.nombre,
@@ -730,8 +737,8 @@ class AlmacenManager {
                     proveedor: lote.proveedor || '',
                     abreviacionProveedor: lote.abreviacionProveedor || '',
                     codigoProducto: componente.codigo,
-                    loteProveedor: lote.loteProveedor,
-                    loteProduccion: lote.loteProduccion,
+                    loteProveedor: '',
+                    loteProduccion: '',
                     cantidadPaletas: 0,
                     cantidadUnidades: cantidad,
                     unidad: 'pieza',
@@ -797,14 +804,23 @@ class AlmacenManager {
         for (const requerido of requeridos.values()) {
             const item = inventario[requerido.componente.nombre.toLowerCase().trim()];
             const lote = item?.lotes?.[requerido.loteKey];
-            const disponible = requerido.loteKey === ''
-                ? Number(item?.cantidad || 0)
-                : Math.max(
+            let disponible = 0;
+            if (requerido.loteKey === '') {
+                if (requerido.componente.componenteProveedor && item?.lotes && Object.keys(item.lotes).length) {
+                    disponible = Object.values(item.lotes).reduce((total, loteExistente) =>
+                        total + this.obtenerPiezasDisponiblesLote(loteExistente, requerido.componente), 0
+                    ) + Number(item.piezasSinLote || 0);
+                } else {
+                    disponible = Number(item?.cantidad || 0);
+                }
+            } else {
+                disponible = Math.max(
                     Number(lote?.cantidadUnidades) || 0,
                     Number(lote?.cantidadPaletas) || 0,
                     Number(lote?.cantidad) || 0,
                     Number(lote?.totalPiezas) || 0
                 );
+            }
             if (disponible < requerido.cantidad) {
                 this.mostrarAlerta(`Stock insuficiente de ${requerido.componente.nombre} en el lote vinculado. Necesario: ${requerido.cantidad}; disponible: ${disponible}`, 'error');
                 return false;
@@ -3167,10 +3183,18 @@ class AlmacenManager {
         
         // Si no hay lote (productos como marcos), trabajar directamente con el total
         if (!loteProveedor && !loteProduccion) {
-            const piezasPrevias = Number.isFinite(Number(item.totalPiezas))
+            let piezasPrevias = Number.isFinite(Number(item.totalPiezas))
                 ? Number(item.totalPiezas)
                 : Number(item.cantidad || 0) * Number(productoCatalogo.piezasPorPaleta || 0);
+            if (productoCatalogo.componenteProveedor && item.lotes && Object.keys(item.lotes).length) {
+                piezasPrevias = Object.values(item.lotes).reduce((total, loteExistente) =>
+                    total + this.obtenerPiezasDisponiblesLote(loteExistente, productoCatalogo), 0
+                ) + Number(item.piezasSinLote || 0);
+            }
             item.totalPiezas = piezasPrevias + piezasRecibidas;
+            if (productoCatalogo.componenteProveedor) {
+                item.piezasSinLote = Number(item.piezasSinLote || 0) + piezasRecibidas;
+            }
             item.cantidad = Math.ceil(item.totalPiezas / Number(productoCatalogo.piezasPorPaleta || 1));
             item.ultimaActualizacion = new Date().toISOString();
             if (observacion) item.observaciones = observacion;
@@ -3244,7 +3268,12 @@ class AlmacenManager {
         
         // Si no hay lote (productos como marcos), trabajar directamente con el total
         if (!loteProveedor && !loteProduccion) {
-            const piezasDisponibles = Number(item.totalPiezas ?? (item.cantidad * Number(productoCatalogo.piezasPorPaleta || 0)));
+            let piezasDisponibles = Number(item.totalPiezas ?? (item.cantidad * Number(productoCatalogo.piezasPorPaleta || 0)));
+            if (productoCatalogo.componenteProveedor && item.lotes && Object.keys(item.lotes).length) {
+                piezasDisponibles = Object.values(item.lotes).reduce((total, loteExistente) =>
+                    total + this.obtenerPiezasDisponiblesLote(loteExistente, productoCatalogo), 0
+                ) + Number(item.piezasSinLote || 0);
+            }
             const piezasPorUnidad = Number(productoCatalogo.piezasPorPaleta || 0);
             const unidadesCompletas = piezasPorUnidad > 0 ? Math.floor(piezasDisponibles / piezasPorUnidad) : 0;
             if (cantidadPaletas > unidadesCompletas) {
@@ -3255,6 +3284,27 @@ class AlmacenManager {
             item.totalPiezas = Math.max(0, piezasDisponibles - piezasRetiradas);
             item.cantidad = Math.ceil(item.totalPiezas / (piezasPorUnidad || 1));
             item.ultimaActualizacion = new Date().toISOString();
+
+            if (productoCatalogo.componenteProveedor) {
+                let piezasPorRetirar = piezasRetiradas;
+                const piezasSinLote = Number(item.piezasSinLote || 0);
+                const piezasSinLoteRetiradas = Math.min(piezasSinLote, piezasPorRetirar);
+                item.piezasSinLote = piezasSinLote - piezasSinLoteRetiradas;
+                piezasPorRetirar -= piezasSinLoteRetiradas;
+
+                if (piezasPorRetirar > 0 && item.lotes) {
+                    Object.keys(item.lotes).forEach(claveLoteExistente => {
+                        if (piezasPorRetirar <= 0) return;
+                        const loteExistente = item.lotes[claveLoteExistente];
+                        const piezasLote = this.obtenerPiezasDisponiblesLote(loteExistente, productoCatalogo);
+                        const piezasRetiradasLote = Math.min(piezasLote, piezasPorRetirar);
+                        loteExistente.totalPiezas = Math.max(0, piezasLote - piezasRetiradasLote);
+                        loteExistente.cantidadPaletas = Math.ceil(loteExistente.totalPiezas / (piezasPorUnidad || 1));
+                        if (loteExistente.cantidadPaletas <= 0) delete item.lotes[claveLoteExistente];
+                        piezasPorRetirar -= piezasRetiradasLote;
+                    });
+                }
+            }
             
             // Si el producto quedó en 0, eliminarlo del inventario
             if (item.cantidad <= 0) {
@@ -5319,7 +5369,18 @@ class AlmacenManager {
     obtenerPiezasInventario(item, producto) {
         if (!item) return 0;
         if (item.lotes && Object.keys(item.lotes).length) {
-            return Object.values(item.lotes).reduce((total, lote) => total + this.obtenerPiezasDisponiblesLote(lote, producto), 0);
+            const lotesProducto = Object.values(item.lotes).filter(lote =>
+                this.lotePerteneceAProducto(lote, item, producto, this.obtenerProductos())
+            );
+            if (lotesProducto.length) {
+                return lotesProducto.reduce((total, lote) =>
+                    total + this.obtenerPiezasDisponiblesLote(lote, producto), 0
+                );
+            }
+            if (item.idProducto != null && String(item.idProducto) !== String(producto?.id || '')) return 0;
+            if (item.proveedorId && producto?.proveedorId &&
+                String(item.proveedorId) !== String(producto.proveedorId)) return 0;
+            return 0;
         }
         return Number.isFinite(Number(item.totalPiezas))
             ? Math.max(0, Number(item.totalPiezas))
